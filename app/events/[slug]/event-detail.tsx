@@ -3,7 +3,8 @@
 import { useEffect,useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft,CalendarDays,MapPin,Star } from 'lucide-react';
+import { ArrowLeft,CalendarDays,Star } from 'lucide-react';
+import { VenueIcon } from '../../venue-icon';
 import { ProBadge } from '../../pro-badge';
 import { eventDate,eventHref,money,type CheckoutAvailability,type Event } from '@/lib/catalog';
 import { useActivity } from '../../activity';
@@ -61,23 +62,23 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
               {price && <span className="event-price">{price}</span>}
             </div>
             <p className="event-subtitle">{event.category}{event.is_test || event.sandbox ? ' · Test event' : ''}</p>
-            {event.promoter && <div className="event-organizer">
+            {event.promoter && <div className="event-promoter-details">
               <Link className="plain event-promoter" href={'/p/'+event.promoter.slug}>{event.promoter.name}</Link>
-              <ProBadge state={event.promoter.badge}/>
+              {!event.promoter_free_listing && <ProBadge state={event.promoter.badge}/>}
             </div>}
             <dl className="event-facts">
               <div><dt><CalendarDays size={17} aria-hidden="true"/> Date and time</dt>
                 <dd><time dateTime={event.starts_at}>{eventDate(event.starts_at,true)} WAT</time></dd></div>
-              <div><dt><MapPin size={17} aria-hidden="true"/> Venue</dt><dd>{event.venue}, {event.city}</dd></div>
+              <div><dt><VenueIcon/> Venue</dt><dd>{event.venue}, {event.city}</dd></div>
             </dl>
             {event.description.trim() && <section className="event-description" aria-labelledby="event-description-heading">
               <div className="event-description-heading">
                 <h2 id="event-description-heading">About this event</h2>
-                <EventRating rating={event.rating}/>
+                {!event.promoter_free_listing && <EventRating rating={event.rating}/>}
               </div>
               <p>{event.description}</p>
             </section>}
-            {!event.description.trim() && <EventRating rating={event.rating}/>}
+            {!event.description.trim() && !event.promoter_free_listing && <EventRating rating={event.rating}/>}
           </article>
           <section className="event-tickets profile-panel stack" id="event-tickets" tabIndex={-1} aria-labelledby="event-tickets-heading">
             <h2 id="event-tickets-heading">Tickets</h2>

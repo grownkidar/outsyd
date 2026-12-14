@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useCreateWallet, useLinkAccount, usePrivy } from '@privy-io/react-auth';
 import { Camera, ChevronDown, ChevronRight, Mail, Pencil, Settings, Wallet } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { type Profile } from '@/lib/profile';
 import { useAccount } from '../account';
 import { Avatar } from '../avatar';
@@ -14,6 +14,7 @@ import { ProfileSupportLinks } from '../support-links';
 import { ProfileDetailsForm } from './profile-details-form';
 import { OutsydIcon } from '../outsyd-icon';
 import { PageSkeleton } from '../page-skeleton';
+import { Sheet } from '../sheet';
 import type { ProBilling } from '@/lib/pro-plans';
 
 export function ProfilePage() {
@@ -51,26 +52,54 @@ function PersonalDetails({profile}: {profile:Profile}) {
   </dl>;
 }
 
+type ProStatus = {accountId:string;registered:boolean;active:boolean;paidUntil?:string};
+
 function OutsydProRow() {
   const {api,accountId} = useAccount();
-  const [status,setStatus] = useState<{accountId:typeof accountId;active:boolean}>();
-  useEffect(()=>{
-    const controller = new AbortController();
+  const [status,setStatus] = useState<ProStatus>();
+  const [desktopNotice,setDesktopNotice] = useState(false);
+  useLayoutEffect(()=>{
+    if (!accountId) return;
+    const key = 'outsyd:pro-status:'+accountId;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null') as ProStatus|null;
+      if (saved?.accountId===accountId && typeof saved.active==='boolean' && typeof saved.registered==='boolean') setStatus(saved);
+    } catch {}
+    let controller:AbortController|undefined;
     function load() {
-      api<ProBilling>('/api/pro-billing',{signal:controller.signal}).then(({access})=>{
-        if (!controller.signal.aborted) setStatus({accountId,active:Boolean(access)});
-      }).catch(()=>{
-        if (!controller.signal.aborted) setStatus({accountId,active:false});
-      });
+      controller?.abort();
+      controller = new AbortController();
+      const {signal} = controller;
+      api<ProBilling>('/api/pro-billing',{signal}).then(({access,registration})=>{
+        if (signal.aborted || !accountId) return;
+        const registered = registration.state==='approved';
+        const next = {accountId,active:registered && Boolean(access),registered,
+          paidUntil:access && access.plan!=='free' ? access.paidUntil : undefined};
+        setStatus(next);
+        try {sessionStorage.setItem(key,JSON.stringify(next));} catch {}
+      }).catch(()=>{ /* Keep the last confirmed status during a failed refresh. */ });
     }
     load();
     window.addEventListener('focus',load);
-    return ()=>{controller.abort();window.removeEventListener('focus',load);};
+    return ()=>{controller?.abort();window.removeEventListener('focus',load);};
   },[accountId,api]);
-  return <Link className="settings-row" href="/promoters"><span><OutsydIcon size={19}/> Outsyd Pro</span>
-    <span>{status?.accountId===accountId && status?.active && <strong className="pro-active">Active</strong>}
-      <ChevronRight size={17} aria-hidden="true"/></span>
-  </Link>;
+  const state = status?.accountId===accountId ? status : undefined;
+  const active = state?.active && (!state.paidUntil || Date.parse(state.paidUntil)>Date.now());
+  const suffix = <span>{active ? <span className="profile-pro-active">Active</span>
+    : state?.registered && <span className="profile-pro-pick">Pick a plan</span>}
+    <ChevronRight size={17} aria-hidden="true"/></span>;
+  return <>
+    <Link className="settings-row pro-profile-desktop" href="/promoters"><span><OutsydIcon size={19}/> Outsyd Pro</span>
+      {suffix}
+    </Link>
+    <button className="settings-row pro-profile-mobile" type="button" aria-haspopup="dialog" onClick={()=>setDesktopNotice(true)}>
+      <span><OutsydIcon size={19}/> Outsyd Pro</span>{suffix}
+    </button>
+    {desktopNotice && <Sheet label="Open Outsyd on your PC" close={()=>setDesktopNotice(false)}>
+      <p>Use a desktop or laptop to access the promoters page.</p>
+      <button type="button" className="button secondary" onClick={()=>setDesktopNotice(false)}>Done</button>
+    </Sheet>}
+  </>;
 }
 
 function SignedProfile() {
@@ -145,8 +174,13 @@ function SignedProfile() {
         <div>
           <h2 id="profile-details">{profile.fullName.trim().split(/\s+/,1)[0]}</h2>
           {profile.username && <p className="profile-username">@{profile.username}</p>}
+        </div>
+      </div>
+      <details className="profile-personal" onToggle={(event) => setExpanded(event.currentTarget.open)}>
+        <summary ref={summary}>Personal information <ChevronDown size={18} aria-hidden="true"/></summary>
+        <div className="profile-personal-content" ref={personalContent}>
           <div className="photo-actions">
-            <label className="plain photo-upload"><Camera size={17} aria-hidden="true"/> Change photo
+            <label className="plain photo-upload"><Camera size={13} aria-hidden="true"/> Change photo
               <input type="file" aria-label="Upload profile photo" accept="image/jpeg,image/png,image/webp"
                 disabled={Boolean(busy)} onChange={(event) => {
                   const file = event.currentTarget.files?.[0];
@@ -156,18 +190,13 @@ function SignedProfile() {
             </label>
             {profile.avatar && <button type="button" className="plain" disabled={Boolean(busy)} onClick={() => changePhoto(null)}>Remove photo</button>}
           </div>
-        </div>
-      </div>
-      <details className="profile-personal" onToggle={(event) => setExpanded(event.currentTarget.open)}>
-        <summary ref={summary}>Personal information <ChevronDown size={18} aria-hidden="true"/></summary>
-        <div className="profile-personal-content" ref={personalContent}>
           {editing ? <ProfileDetailsForm initial={profile} busy={busy === 'save'} onSave={save}
             submitLabel="Save profile" cancel={() => { finishEditing(); setError(''); }}/>
             : expanded && <>
               <PersonalDetails profile={profile}/>
               <button className="button secondary profile-edit" type="button" onClick={() => {
                 setEditing(true); setStatus(''); setError('');
-                requestAnimationFrame(() => personalContent.current?.querySelector('input')?.focus());
+                requestAnimationFrame(() => personalContent.current?.querySelector<HTMLInputElement>('form input')?.focus());
               }}><Pencil size={17} aria-hidden="true"/> Edit details</button>
             </>}
         </div>

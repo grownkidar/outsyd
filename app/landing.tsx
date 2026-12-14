@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, ChevronLeft, ChevronRight, MapPin, Pause, Play } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { VenueIcon } from './venue-icon';
 import { eventDate,eventHref,type Event } from '@/lib/catalog';
 import { SaveEvent } from './event-card';
 
@@ -48,7 +49,7 @@ export function DesktopLanding({events,signedIn,savedIds,toggleSaved,browse}:Pro
             <span className="landing-feature-details">
               <span className="landing-feature-date">{eventDate(event.starts_at)}</span>
               <strong>{event.title}</strong>
-              <span className="place"><MapPin size={15} aria-hidden="true"/>{event.venue}, {event.city}</span>
+              <span className="place"><VenueIcon size={15}/>{event.venue}, {event.city}</span>
             </span>
             <span className="landing-feature-arrow"><ArrowUpRight size={20} aria-hidden="true"/></span>
           </span>

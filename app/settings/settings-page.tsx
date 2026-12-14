@@ -71,7 +71,6 @@ export function SettingsPage() {
     <section className="profile-panel" aria-labelledby="event-settings">
       <h2 id="event-settings">Event preferences</h2>{preferences(eventOptions)}
       {settings?.preferences.interestsOnly && !profile?.interests.length && <p className="muted settings-hint">Add event interests in Profile to get matching notifications.</p>}
-      <Link className="settings-row" href="/profile">Edit your city and interests <ChevronRight size={17} aria-hidden="true"/></Link>
     </section>
     {activity.canFulfill && <Link className="profile-panel account-method" href="/fulfillment">
       <Package size={20} aria-hidden="true"/> Collectible fulfillment <ChevronRight size={17} aria-hidden="true"/>

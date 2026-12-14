@@ -1,24 +1,19 @@
 'use client';
 
-import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { profileComplete } from '@/lib/profile';
 import { useAccount } from './account';
 import { useActivity } from './activity';
 import { PageSkeleton } from './page-skeleton';
 import { withReturnPath } from './return-path';
-
-const mobileQuery = '(max-width: 700px)';
-function subscribe(callback: () => void) {
-  const query = window.matchMedia(mobileQuery);
-  query.addEventListener('change',callback);
-  return () => query.removeEventListener('change',callback);
-}
+import { useMobileLayout,usePortraitBlocked } from './mobile-screen';
 
 export function AppAccess({children}: {children:ReactNode}) {
   const pathname = usePathname();
   const router = useRouter();
-  const mobile = useSyncExternalStore(subscribe,() => window.matchMedia(mobileQuery).matches,() => false);
+  const mobile = useMobileLayout();
+  const portraitBlocked = usePortraitBlocked();
   const {ready,signedIn,profile,profileLoading,profileError} = useAccount();
   const {deactivated} = useActivity();
   const signInPage = pathname === '/sign-in';
@@ -28,12 +23,12 @@ export function AppAccess({children}: {children:ReactNode}) {
   const needsSetup = signedIn && !deactivated && !profileLoading && !profileError && !profileComplete(profile) && !onboardingPage && !signInPage;
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || portraitBlocked) return;
     const current = window.location.pathname + window.location.search;
     if (needsMobileSignIn) router.replace(withReturnPath('/sign-in',current));
     else if (needsSettings) router.replace('/settings');
     else if (needsSetup) router.replace(withReturnPath('/onboarding',current));
-  },[ready,needsMobileSignIn,needsSettings,needsSetup,router,pathname]);
+  },[ready,portraitBlocked,needsMobileSignIn,needsSettings,needsSetup,router,pathname]);
 
   if (needsSettings || needsSetup) return <main className="wrap workspace-main" aria-busy="true">
     <h1>{needsSettings ? 'Settings' : 'Set up your profile'}</h1>

@@ -11,6 +11,7 @@ export const organizerSchema = z.object({
   evidence:url,
 });
 export type Organizer = z.infer<typeof organizerSchema>;
+export const promoterCategoryLabel = (category:Organizer['category'])=>category==='Individual organizer' ? 'Individual promoter' : category;
 export const organizerDecisions = ['approved','additional_information_required','rejected','suspended','revoked'] as const;
 export type OrganizerDecision = (typeof organizerDecisions)[number];
 export type OrganizerStatus = 'not_started'|'pending_review'|OrganizerDecision;

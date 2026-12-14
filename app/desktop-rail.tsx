@@ -17,7 +17,7 @@ const links = [
   {id:'profile',title:'Profile',href:'/profile',Icon:UserRound},
 ] as const;
 
-export function DesktopRail({current,browse}: {current:MobileTab|'promoters'; browse?: (page:'home'|'discover') => void}) {
+export function DesktopRail({current,browse,pending=false}: {current:MobileTab|'promoters'; browse?: (page:'home'|'discover') => void;pending?:boolean}) {
   const { signedIn,profile } = useAccount();
   const [prompt,setPrompt] = useState<PrivatePage|'discover'|null>(null);
 
@@ -39,7 +39,7 @@ export function DesktopRail({current,browse}: {current:MobileTab|'promoters'; br
   }
 
   return <>
-    <nav className="desktop-rail" aria-label="Browse Outsyd">
+    <nav className="desktop-rail" aria-label="Browse Outsyd" inert={pending}>
       {links.map(({id,title,href,Icon}) => <Link href={href} key={id} aria-current={current === id ? 'page' : undefined}
         prefetch={id === 'home' ? true : null} scroll={id !== 'home'}
         onClick={(event) => navigate(event,id)}>

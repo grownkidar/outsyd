@@ -2,39 +2,57 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useLayoutEffect, useState, type FormEvent, type MouseEvent } from 'react';
-import { ChevronDown, ChevronRight, MapPin, Search } from 'lucide-react';
+import { Suspense,use,useLayoutEffect,useMemo,useState,type FormEvent,type MouseEvent } from 'react';
+import { ChevronDown,ChevronRight,Search } from 'lucide-react';
 import { collections,discoverHref,type DiscoverFilters,type Event } from '@/lib/catalog';
+import type { storefrontCatalog } from '@/lib/server/storefront-catalog';
 import { AuthEntry,accessContext } from './auth-entry';
 import { useAccount } from './account';
 import { Avatar } from './avatar';
 import { EventCard } from './event-card';
 import { DesktopLanding } from './landing';
 import { DesktopRail } from './desktop-rail';
+import { useMobileLayout } from './mobile-screen';
 import { MobileNavigation } from './mobile-navigation';
 import { NotificationBell } from './notification-bell';
 import { useSavedEvents } from './saved-events';
 import { EventCardSkeletons,HomeCatalogSkeleton } from './page-skeleton';
+import { VenueIcon } from './venue-icon';
 
+type Catalog = Awaited<ReturnType<typeof storefrontCatalog>>;
+type CatalogInfo = Pick<Catalog,'demo'|'sandbox'> & {cities:string[];source:Promise<Catalog>};
+type Browse = (page:'home'|'discover',filters?:DiscoverFilters)=>void;
 const ALL = 'All events';
 const cityKey = (value:string) => value.trim().toLowerCase();
 
-export function Storefront({events,demo,sandbox,unavailable,promptForProfile,loading=false}: {
-  events:Event[]; demo:boolean; sandbox:boolean; unavailable:boolean;
-  promptForProfile:boolean; loading?:boolean;
-}) {
+function homeLocation(chosen:string,profileCity:string,cities:string[]) {
+  return chosen || cities.find(city=>cityKey(city)===cityKey(profileCity)) || profileCity
+    || (cities.includes('Lagos') ? 'Lagos' : cities[0]) || 'Lagos';
+}
+
+export function Storefront({catalog,promptForProfile}:{catalog:Promise<Catalog>;promptForProfile:boolean}) {
   const [accountPrompt,setAccountPrompt] = useState<'sign-in'|'sign-up'|'promoters'|'profile'|'discover'|null>(promptForProfile ? 'profile' : null);
   const [homeSearch,setHomeSearch] = useState('');
   const [chosenCity,setChosenCity] = useState('');
+  const [info,setInfo] = useState<CatalogInfo>();
   const params = useSearchParams();
   const tab = params.get('tab') === 'discover' ? 'discover' : 'home';
   const category = params.get('category') || ALL;
   const city = params.get('city') ?? '';
   const query = params.get('q') ?? '';
-  const collection = collections.find(([key])=>key === params.get('collection'))?.[0];
-  const {signedIn,profile} = useAccount();
-  const {savedIds,toggleSaved} = useSavedEvents();
-  const isHome = tab === 'home';
+  const collection = collections.find(([key])=>key===params.get('collection'))?.[0];
+  const {ready,signedIn,profile,profileLoading} = useAccount();
+  const mobile = useMobileLayout();
+  const isHome = tab==='home';
+  const restoringAccount = !ready || (signedIn && profileLoading) || (mobile && !signedIn);
+  const signedInLayout = signedIn || restoringAccount;
+  const loading = info?.source!==catalog || (isHome && restoringAccount);
+  const cities = info?.cities ?? [];
+  const homeCity = homeLocation(chosenCity,profile?.city.trim() ?? '',cities);
+  const cityOptions = cities.includes(homeCity) ? cities : [homeCity,...cities];
+  const firstName = profile?.fullName.trim().split(/\s+/)[0];
+  const activeFilters = {city,category:category===ALL ? undefined : category,collection,q:query};
+  const collectionTitle = collections.find(([key])=>key===collection)?.[1];
 
   useLayoutEffect(()=>{
     if (!isHome) return;
@@ -44,68 +62,41 @@ export function Storefront({events,demo,sandbox,unavailable,promptForProfile,loa
     return ()=>cancelAnimationFrame(frame);
   },[isHome]);
 
-  const cities = [...new Set(events.map((item)=>item.city.trim().replace(/^./,(letter)=>letter.toUpperCase())))].sort();
-  const profileCity = profile?.city.trim() || '';
-  const homeCity = chosenCity || cities.find((item)=>cityKey(item) === cityKey(profileCity))
-    || profileCity || (cities.includes('Lagos') ? 'Lagos' : cities[0]) || 'Lagos';
-  const cityOptions = cities.includes(homeCity) ? cities : [homeCity,...cities];
-  const categories = [ALL,...new Set(events.map((item)=>item.category))];
-  const interested = (item:Event) => Number(profile?.interests.includes(item.category) === true);
-  const localEvents = events.filter((item)=>cityKey(item.city) === cityKey(homeCity));
-  const featured = [...localEvents].sort((a,b)=>Number(b.featured)-Number(a.featured)).slice(0,3);
-  const recommended = [...localEvents].sort((a,b)=>interested(b)-interested(a));
-  const regional = [...events].sort((a,b)=>Number(cityKey(b.city) === cityKey(homeCity))-Number(cityKey(a.city) === cityKey(homeCity)));
-  const results = events.filter((item)=>
-    (category === ALL || item.category === category) && (!city || cityKey(city) === cityKey(item.city))
-    && (!collection || item.collections?.includes(collection))
-    && [item.title,item.venue,item.city,item.category].some((value)=>value.toLowerCase().includes(query.trim().toLowerCase())));
-  const collectionTitle = collections.find(([key])=>key === collection)?.[1];
-  const firstName = profile?.fullName.trim().split(/\s+/)[0];
-  const activeFilters = {city,category:category === ALL ? undefined : category,collection,q:query};
-  const popular = regional.filter((item)=>item.collections?.includes('popular'));
-  const popularEvents = popular.length ? popular : regional;
-
   function browse(page:'home'|'discover',filters:DiscoverFilters = {}) {
-    const next = page === 'home' ? '/' : discoverHref(filters);
-    if (window.location.pathname+window.location.search !== next) window.history.pushState(null,'',next);
+    const next = page==='home' ? '/' : discoverHref(filters);
+    if (window.location.pathname+window.location.search!==next) window.history.pushState(null,'',next);
     window.scrollTo({top:0,left:0,behavior:'instant'});
   }
-
   function openHome(event:MouseEvent<HTMLAnchorElement>) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     browse('home');
   }
-
   function updateFilters(changes:DiscoverFilters) {
     window.history.replaceState(null,'',discoverHref({...activeFilters,...changes}));
   }
-
   function search(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     browse('discover',{q:homeSearch});
   }
 
-  const card = (item:Event)=><EventCard key={item.id} event={item} toggle={toggleSaved} homeCard={isHome}
-    from={isHome ? '/' : discoverHref(activeFilters)} saved={Boolean(savedIds?.includes(item.id))}/>;
-
   return <>
     <a className="skip" href="#main-content">Skip to content</a>
-    {isHome && <header className="desktop-top storefront-header" data-signed-in={signedIn}><div className="storefront-header-inner">
+    {isHome && <header className="desktop-top storefront-header" data-signed-in={signedInLayout}><div className="storefront-header-inner">
       <Link href="/" className="storefront-wordmark" aria-label="Outsyd home" onClick={openHome}>
         <img src="/assets/outsyd-mark-dark.svg" alt="" width="142" height="36"/>
       </Link>
       <form className="storefront-search" role="search" onSubmit={search}>
         <button aria-label="Search events"><Search size={19} aria-hidden="true"/></button>
-        <input type="search" value={homeSearch} maxLength={100} onChange={(event)=>setHomeSearch(event.target.value)} placeholder="Search events" aria-label="Search events"/>
+        <input type="search" value={homeSearch} maxLength={100} onChange={event=>setHomeSearch(event.target.value)} placeholder="Search events" aria-label="Search events"/>
       </form>
-      {signedIn ? <div className="storefront-tools" aria-label="Location and notifications">
-        <CityPicker city={homeCity} options={cityOptions} change={setChosenCity} iconOnly/>
+      {signedInLayout ? <div className="storefront-tools" aria-label="Location and notifications" inert={restoringAccount}>
+        <CityPicker city={homeCity} options={cityOptions} change={setChosenCity} loading={restoringAccount && !profile}/>
         <NotificationBell/>
       </div> : <>
         <nav className="storefront-links" aria-label="Browse Outsyd">
           <button type="button" aria-haspopup="dialog" onClick={()=>setAccountPrompt('discover')}>Discover Events</button>
-          <Link href="/promoters" onClick={(event)=>{
+          <Link href="/promoters" onClick={event=>{
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();setAccountPrompt('promoters');
           }}>For Promoters</Link>
@@ -120,13 +111,14 @@ export function Storefront({events,demo,sandbox,unavailable,promptForProfile,loa
     </div></header>}
     {isHome && <header className="mobile-top">
       <div className="wrap mobile-top-inner">
-        {signedIn ? <>
-          <div className="mobile-welcome">
+        {signedInLayout ? <>
+          <div className="mobile-welcome" inert={restoringAccount}>
             <Link href="/profile" aria-label="Open your profile"><Avatar profile={profile} size={44}/></Link>
-            <strong>{firstName ? 'Hello, '+firstName+'!' : 'Welcome to Outsyd'}</strong>
+            {restoringAccount && !profile ? <span className="home-welcome-placeholder skeleton-fill" aria-hidden="true"/>
+              : <strong>{firstName ? 'Hello, '+firstName+'!' : 'Welcome to Outsyd'}</strong>}
           </div>
-          <div className="mobile-home-tools">
-            <CityPicker city={homeCity} options={cityOptions} change={setChosenCity}/>
+          <div className="mobile-home-tools" inert={restoringAccount}>
+            <CityPicker city={homeCity} options={cityOptions} change={setChosenCity} loading={restoringAccount && !profile}/>
             <NotificationBell mobile/>
           </div>
         </> : <button type="button" className="mobile-home-mark" aria-label="Outsyd home" onClick={()=>browse('home')}>
@@ -135,87 +127,142 @@ export function Storefront({events,demo,sandbox,unavailable,promptForProfile,loa
       </div>
     </header>}
 
-    <div className="desktop-shell wrap storefront-shell" data-view={tab} data-signed-in={signedIn}>
-      {(!isHome || signedIn) && <DesktopRail current={tab} browse={browse}/>}
+    <div className="desktop-shell wrap storefront-shell" data-view={tab} data-signed-in={signedInLayout}>
+      {(!isHome || signedInLayout) && <DesktopRail current={tab} browse={browse} pending={!ready}/>}
       <main id="main-content" data-mobile-page={tab} tabIndex={-1} aria-busy={loading}>
-        {unavailable && <p className="empty" role="status">Events are temporarily unavailable.</p>}
-        {isHome && loading ? <HomeCatalogSkeleton signedIn={signedIn}/> : isHome ? <>
-          <h1 className="visually-hidden">{signedIn ? 'Outsyd events' : 'Go Outsyd, Have Fun'}</h1>
-          {categories.length > 1 && <div className="chips mobile-home-chips" aria-label="Browse categories" role="group">
-            {categories.map((item)=><button type="button" className={item === ALL ? 'chip selected' : 'chip'} key={item}
-              onClick={()=>browse('discover',{category:item})}>{item === ALL ? 'All' : item}</button>)}
-          </div>}
-          <DesktopLanding key={homeCity} events={featured} signedIn={signedIn} savedIds={savedIds} toggleSaved={toggleSaved}
-            browse={()=>browse('discover',{city:homeCity})}/>
-          <div className="home-catalog">
-            {popularEvents.length > 0 && <section className="event-shelf desktop-popular" aria-labelledby="popular-events-heading">
-              <div className="shelf-heading"><h2 id="popular-events-heading">Popular Events</h2>
-                <button type="button" className="plain" onClick={()=>browse('discover',{collection:popular.length ? 'popular' : undefined})}>See all <ChevronRight size={17} aria-hidden="true"/></button>
+        {isHome ? loading && <HomeCatalogSkeleton signedIn={signedInLayout}/>
+          : <section id="discover" className="discover" aria-labelledby="events-heading">
+            <div className="discover-heading">
+              <div><h1 id="events-heading">{collectionTitle ?? 'Discover'}</h1>
+                {collectionTitle && <button type="button" className="plain" onClick={()=>updateFilters({collection:undefined})}>All collections</button>}</div>
+              <div className="discover-search-row">
+                <label className="search"><Search size={19} aria-hidden="true"/>
+                  <input type="search" placeholder="Search events" aria-label="Search events" value={query} maxLength={100} onChange={event=>updateFilters({q:event.target.value})}/>
+                </label>
+                <div className="discover-city"><CityPicker city={city} options={cities} change={value=>updateFilters({city:value})} allowAll loading={loading}/></div>
+                {signedIn && <div className="discover-mobile-bell"><NotificationBell mobile/></div>}
               </div>
-              <div className="shelf-items">{popularEvents.slice(0,5).map(card)}</div>
-            </section>}
-            <section className="event-shelf" aria-labelledby="city-events-heading">
-              <div className="shelf-heading">
-                <h2 id="city-events-heading">Events for you</h2>
-                {recommended.length > 0 && <button type="button" className="plain" onClick={()=>browse('discover',{city:homeCity})}>See all</button>}
-              </div>
-              {recommended.length ? <div className="shelf-items">{recommended.slice(0,6).map(card)}</div>
-                : !unavailable && <p className="empty">No upcoming events in {homeCity}.</p>}
-            </section>
-            {collections.map(([key,label])=>{
-              const items = regional.filter((item)=>item.collections?.includes(key));
-              if (!items.length) return null;
-              return <section className="event-shelf" data-home-collection={key} key={key} aria-labelledby={'shelf-'+key}>
-                <div className="shelf-heading"><h2 id={'shelf-'+key}>{label}</h2>
-                  <button type="button" className="plain" onClick={()=>browse('discover',{collection:key})}>See all</button></div>
-                <div className="shelf-items">{items.slice(0,6).map(card)}</div>
-              </section>;
-            })}
-          </div>
-        </> : <section id="discover" className="discover" aria-labelledby="events-heading">
-          <div className="discover-heading">
-            <div><h1 id="events-heading">{collectionTitle ?? 'Discover'}</h1>
-              {collectionTitle && <button type="button" className="plain" onClick={()=>updateFilters({collection:undefined})}>All collections</button>}</div>
-            <div className="discover-search-row">
-              <label className="search"><Search size={19} aria-hidden="true"/>
-                <input type="search" placeholder="Search events" aria-label="Search events" value={query} maxLength={100} onChange={(e)=>updateFilters({q:e.target.value})}/>
-              </label>
-              <div className="discover-city"><CityPicker city={city} options={cities} change={(value)=>updateFilters({city:value})} allowAll/></div>
-              {signedIn && <div className="discover-mobile-bell"><NotificationBell mobile/></div>}
             </div>
-          </div>
-          <div className="filters discover-filters">
-            <div className="chips discover-chips" aria-label="Categories" role="group">
-              {loading ? <>{Array.from({length:5},(_,index)=><span key={index} className="chip skeleton-chip skeleton-fill" aria-hidden="true"/>)}</>
-                : categories.map((item)=><button type="button" className={category === item ? 'chip selected' : 'chip'}
-                onClick={()=>updateFilters({category:item === ALL ? undefined : item})} aria-pressed={category === item} key={item}>{item === ALL ? 'All' : item}</button>)}
-            </div>
-          </div>
-          {!loading && !unavailable && !results.length && <p className="empty" role="status">No events match these filters.</p>}
-          {loading ? <div className="grid" role="status" aria-label="Loading events"><EventCardSkeletons/></div>
-            : <div className="grid">{results.map(card)}</div>}
-        </section>}
+            {loading && <div role="status" aria-label="Loading events">
+              <div className="filters discover-filters"><div className="chips discover-chips">
+                {Array.from({length:5},(_,index)=><span key={index} className="chip skeleton-chip skeleton-fill" aria-hidden="true"/>)}
+              </div></div>
+              <div className="grid"><EventCardSkeletons/></div>
+            </div>}
+            <Suspense fallback={null}>
+              <CatalogContent catalog={catalog} onReady={setInfo} isHome={false} loading={loading} homeCity={homeCity}
+                browse={browse} filters={activeFilters} updateFilters={updateFilters}/>
+            </Suspense>
+          </section>}
+        {isHome && <Suspense fallback={null}>
+          <CatalogContent catalog={catalog} onReady={setInfo} isHome loading={loading} homeCity={homeCity}
+            browse={browse} filters={activeFilters} updateFilters={updateFilters}/>
+        </Suspense>}
       </main>
     </div>
 
-    {(sandbox || demo) && <p className="wrap storefront-environment">{sandbox ? 'Local test environment' : 'Sample events'}</p>}
+    {!loading && (info?.sandbox || info?.demo) && <p className="wrap storefront-environment">{info.sandbox ? 'Local test environment' : 'Sample events'}</p>}
     <MobileNavigation current={tab} browse={browse}/>
     {accountPrompt && <AuthEntry key={accountPrompt} close={()=>setAccountPrompt(null)}
-      mode={accountPrompt === 'sign-up' || accountPrompt === 'promoters' ? 'sign-up' : 'sign-in'}
-      context={accountPrompt === 'promoters' ? accessContext.promoters : accountPrompt === 'discover' ? 'Sign in to discover events.' : undefined}
-      returnTo={accountPrompt === 'discover' ? discoverHref() : accountPrompt === 'promoters' || accountPrompt === 'profile' ? '/'+accountPrompt : '/'}/>}
+      mode={accountPrompt==='sign-up' || accountPrompt==='promoters' ? 'sign-up' : 'sign-in'}
+      context={accountPrompt==='promoters' ? accessContext.promoters : accountPrompt==='discover' ? 'Sign in to discover events.' : undefined}
+      returnTo={accountPrompt==='discover' ? discoverHref() : accountPrompt==='promoters' || accountPrompt==='profile' ? '/'+accountPrompt : '/'}/>}
   </>;
 }
 
-function CityPicker({city,options,change,allowAll=false,iconOnly=false}:{
-  city:string;options:string[];change:(city:string)=>void;allowAll?:boolean;iconOnly?:boolean;
+function CatalogContent({catalog,onReady,isHome,loading,homeCity,browse,filters,updateFilters}:{
+  catalog:Promise<Catalog>;onReady:(info:CatalogInfo)=>void;isHome:boolean;loading:boolean;homeCity:string;
+  browse:Browse;filters:DiscoverFilters;updateFilters:(changes:DiscoverFilters)=>void;
 }) {
-  return <label className={iconOnly ? 'city-picker-icon' : 'city city-picker'} title={iconOnly ? `Location: ${city}` : undefined}>
-    <MapPin size={17} aria-hidden="true"/>
-    <select aria-label={allowAll ? 'Filter by city' : 'Browse events in your city'} value={city} onChange={(e)=>change(e.target.value)}>
+  const data = use(catalog);
+  const {events,unavailable} = data;
+  const info = useMemo(()=>({
+    source:catalog,demo:data.demo,sandbox:data.sandbox,
+    cities:[...new Set(events.map(item=>item.city.trim().replace(/^./,letter=>letter.toUpperCase())))].sort(),
+  }),[catalog,data,events]);
+  useLayoutEffect(()=>onReady(info),[info,onReady]);
+  const {signedIn,profile} = useAccount();
+  const {savedIds,toggleSaved} = useSavedEvents();
+  const categories = [ALL,...new Set(events.map(item=>item.category))];
+  const card = (item:Event)=><EventCard key={item.id} event={item} toggle={toggleSaved} homeCard={isHome}
+    from={isHome ? '/' : discoverHref(filters)} saved={Boolean(savedIds?.includes(item.id))}/>;
+
+  if (!isHome) {
+    const {category,city,collection,q} = filters;
+    const results = events.filter(item=>
+      (!category || item.category===category) && (!city || cityKey(city)===cityKey(item.city))
+      && (!collection || item.collections?.some(key=>key===collection))
+      && [item.title,item.venue,item.city,item.category].some(value=>value.toLowerCase().includes(q?.trim().toLowerCase() ?? '')));
+    return <div hidden={loading}>
+      <div className="filters discover-filters">
+        <div className="chips discover-chips" aria-label="Categories" role="group">
+          {categories.map(item=>{
+            const selected = (category ?? ALL)===item;
+            return <button type="button" className={selected ? 'chip selected' : 'chip'} aria-pressed={selected}
+              key={item} onClick={()=>updateFilters({category:item===ALL ? undefined : item})}>{item===ALL ? 'All' : item}</button>;
+          })}
+        </div>
+      </div>
+      {unavailable ? <p className="empty" role="status">Events are temporarily unavailable.</p>
+        : !results.length && <p className="empty" role="status">No events match these filters.</p>}
+      <div className="grid">{results.map(card)}</div>
+    </div>;
+  }
+
+  const interested = (item:Event)=>Number(profile?.interests.includes(item.category)===true);
+  const localEvents = events.filter(item=>cityKey(item.city)===cityKey(homeCity));
+  const featured = [...localEvents].sort((a,b)=>Number(b.featured)-Number(a.featured)).slice(0,3);
+  const recommended = [...localEvents].sort((a,b)=>interested(b)-interested(a));
+  const regional = [...events].sort((a,b)=>Number(cityKey(b.city)===cityKey(homeCity))-Number(cityKey(a.city)===cityKey(homeCity)));
+  const popular = regional.filter(item=>item.collections?.includes('popular'));
+  const popularEvents = popular.length ? popular : regional;
+
+  return <div hidden={loading} className="home-results">
+    {unavailable && <p className="empty" role="status">Events are temporarily unavailable.</p>}
+    <h1 className="visually-hidden">{signedIn ? 'Outsyd events' : 'Go Outsyd, Have Fun'}</h1>
+    {categories.length>1 && <div className="chips mobile-home-chips" aria-label="Browse categories" role="group">
+      {categories.map(item=><button type="button" className={item===ALL ? 'chip selected' : 'chip'} key={item}
+        onClick={()=>browse('discover',{category:item})}>{item===ALL ? 'All' : item}</button>)}
+    </div>}
+    <DesktopLanding key={homeCity} events={featured} signedIn={signedIn} savedIds={savedIds} toggleSaved={toggleSaved}
+      browse={()=>browse('discover',{city:homeCity})}/>
+    <div className="home-catalog">
+      {popularEvents.length>0 && <section className="event-shelf desktop-popular" aria-labelledby="popular-events-heading">
+        <div className="shelf-heading"><h2 id="popular-events-heading">Popular Events</h2>
+          <button type="button" className="plain" onClick={()=>browse('discover',{collection:popular.length ? 'popular' : undefined})}>See all <ChevronRight size={17} aria-hidden="true"/></button>
+        </div>
+        <div className="shelf-items">{popularEvents.slice(0,5).map(card)}</div>
+      </section>}
+      <section className="event-shelf" aria-labelledby="city-events-heading">
+        <div className="shelf-heading"><h2 id="city-events-heading">Events for you</h2>
+          {recommended.length>0 && <button type="button" className="plain" onClick={()=>browse('discover',{city:homeCity})}>See all</button>}
+        </div>
+        {recommended.length ? <div className="shelf-items">{recommended.slice(0,6).map(card)}</div>
+          : !unavailable && <p className="empty">No upcoming events in {homeCity}.</p>}
+      </section>
+      {collections.map(([key,label])=>{
+        const items = regional.filter(item=>item.collections?.includes(key));
+        if (!items.length) return null;
+        return <section className="event-shelf" data-home-collection={key} key={key} aria-labelledby={'shelf-'+key}>
+          <div className="shelf-heading"><h2 id={'shelf-'+key}>{label}</h2>
+            <button type="button" className="plain" onClick={()=>browse('discover',{collection:key})}>See all</button></div>
+          <div className="shelf-items">{items.slice(0,6).map(card)}</div>
+        </section>;
+      })}
+    </div>
+  </div>;
+}
+
+function CityPicker({city,options,change,allowAll=false,loading=false}:{
+  city:string;options:string[];change:(city:string)=>void;allowAll?:boolean;loading?:boolean;
+}) {
+  return <label className={allowAll ? 'city city-picker' : 'city city-picker home-city-picker'} data-loading={loading}>
+    <VenueIcon size={16}/>
+    <select aria-label={allowAll ? 'Filter by city' : 'Browse events in your city'} value={city} disabled={loading} onChange={event=>change(event.target.value)}>
       {allowAll && <option value="">All cities</option>}
-      {options.map((item)=><option key={item} value={item}>{item}</option>)}
+      {options.map(item=><option key={item} value={item}>{item}</option>)}
     </select>
-    {!iconOnly && <ChevronDown size={14} aria-hidden="true"/>}
+    {!allowAll && <span aria-hidden="true" className={loading ? 'city-picker-placeholder skeleton-fill' : 'city-picker-value'}>{loading ? null : city}</span>}
+    <ChevronDown className="city-picker-arrow" size={13} aria-hidden="true"/>
   </label>;
 }

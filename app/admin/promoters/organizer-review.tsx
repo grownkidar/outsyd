@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect,useState,type FormEvent } from 'react';
-import { organizerDecisions,type Organizer,type OrganizerDecision,type OrganizerStatus,type ProBadgeState } from '@/lib/organizer';
+import { organizerDecisions,promoterCategoryLabel,type Organizer,type OrganizerDecision,type OrganizerStatus,type ProBadgeState } from '@/lib/organizer';
 import { useAccount } from '../../account';
 import { ProBadge } from '../../pro-badge';
 import { PageSkeleton } from '../../page-skeleton';
@@ -19,7 +19,7 @@ type Dashboard = {
 const labels:Record<OrganizerDecision,string> = {
   approved:'Approve',additional_information_required:'Request information',rejected:'Reject',suspended:'Suspend',revoked:'Revoke',
 };
-const pretty = (value:string)=>value.replaceAll('_',' ');
+const pretty = (value:string)=>value==='approved' ? 'registered' : value.replaceAll('_',' ');
 
 function ApplicationReview({item,save,busy,live}:{item:Application;save:(body:object)=>void;busy:boolean;live:boolean}) {
   const allowed:OrganizerDecision[] = item.organizer_status==='pending_review'
@@ -34,9 +34,9 @@ function ApplicationReview({item,save,busy,live}:{item:Application;save:(body:ob
   const details = item.organizer_details;
   return <article className="profile-panel pro-panel stack">
     <div className="pro-heading"><h2>{details.name}</h2><span className="muted">{pretty(item.organizer_status)}</span></div>
-    <p>{details.category} · {item.plan ?? 'No active plan'}</p>
+    <p>{promoterCategoryLabel(details.category)} · {item.plan ?? 'No active plan'}</p>
     <p>{details.description}</p>
-    {details.contact && <p>Organizer email {details.contact}</p>}
+    {details.contact && <p>Promoter email {details.contact}</p>}
     <div className="pro-actions">
       {([['Website',details.website],['Social profile',details.social],['Authorization evidence',details.evidence]] as const)
         .filter(([,url])=>url).map(([label,url])=><a key={label} className="plain" href={url} rel="noopener noreferrer" target="_blank">{label}</a>)}
@@ -47,7 +47,7 @@ function ApplicationReview({item,save,busy,live}:{item:Application;save:(body:ob
     {item.review_note && <p className="muted">{item.review_note}</p>}
     {allowed.length>0 && <form onSubmit={submit} className="pro-form">
       <label className="field">Decision<select name="decision">{allowed.map(value=><option key={value} value={value}>{labels[value]}</option>)}</select></label>
-      <label className="field">Note to the organizer<input name="note" maxLength={1000}/></label>
+      <label className="field">Note to the promoter<input name="note" maxLength={1000}/></label>
       <label className="choice"><input type="checkbox" required/> Confirm this review decision</label>
       <button className="button secondary" disabled={busy}>Save decision</button>
     </form>}
@@ -135,7 +135,7 @@ function AccountOrganizerReview() {
       setFilters(new URLSearchParams(Object.entries(Object.fromEntries(data)).map(([key,value])=>[key,String(value)])).toString());
       setPage(0);
     }}>
-      <label className="field">Organizer search<input name="q" type="search" maxLength={100}/></label>
+      <label className="field">Promoter search<input name="q" type="search" maxLength={100}/></label>
       <label className="field">Review status<select name="status"><option value="">All</option>
         {['pending_review',...organizerDecisions].map(value=><option key={value} value={value}>{pretty(value)}</option>)}
       </select></label>

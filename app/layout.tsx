@@ -4,6 +4,7 @@ import { AccountProvider } from './account';
 import { AppAccess } from './app-access';
 import { ActivityProvider } from './activity';
 import { DesktopSupportFooter } from './support-links';
+import { PortraitOrientation } from './portrait-orientation';
 import './style.css';
 import './storefront.css';
 
@@ -26,6 +27,8 @@ const generalSans = localFont({
 export const metadata: Metadata = {
   title: 'Outsyd | Go outside. Have fun.',
   description: 'Discover music, nightlife and culture. Find events and get tickets with Outsyd.',
+  appleWebApp: {capable:true,title:'Outsyd'},
+  icons: {apple:'/pwa/icon-192.png'},
 };
 
 export const viewport: Viewport = { viewportFit: 'cover' };
@@ -35,6 +38,6 @@ const initializeTheme = "(()=>{let t;try{t=localStorage.getItem('outsyd:theme')}
 export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="en" className={`${clashDisplay.variable} ${generalSans.variable}`} suppressHydrationWarning>
     <head><script dangerouslySetInnerHTML={{__html:initializeTheme}}/></head>
-    <body><AccountProvider appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID?.trim()}><ActivityProvider><AppAccess>{children}</AppAccess><DesktopSupportFooter/></ActivityProvider></AccountProvider></body>
+    <body><AccountProvider appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID?.trim()}><ActivityProvider><AppAccess>{children}</AppAccess><DesktopSupportFooter/></ActivityProvider></AccountProvider><PortraitOrientation/></body>
   </html>;
 }

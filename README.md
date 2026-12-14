@@ -67,7 +67,7 @@ This app uses one Paystack merchant. Card and bank-transfer transactions belong 
 
 ### Add an event
 
-Register and verify your identity in **Outsyd Pro** to start creating events. The Free plan lets you save drafts. Basic and Premium members can set up their public promoter profile, publish events and sell tickets.
+Register as a promoter on desktop and choose **Free**, **Basic** or **Premium** in **Outsyd Pro**. Free lets you create and publish events with tickets up to ₦2,000 each. Ratings and verification checkmarks are unavailable on Free listings.
 
 Use **Regular**, **VIP** and **VVIP**, with **Table** for nightlife events that offer table bookings. Set `events.max_tickets_per_user` from 1 to 10 to control how many tickets one account can buy across the event’s tiers. A multi-ticket checkout buys one tier and issues a separate NFT for each admission. The ₦50 test event allows four tickets per account. Store NGN prices per ticket in kobo, so ₦20,000 is `2000000`. Set `eth_wei` to a fixed unit price in wei or leave it empty to offer fiat only. Add `ends_at` to enable the post-event notification. The optional `rating` stores a published event rating on a five-point scale.
 
@@ -98,7 +98,7 @@ select id, 'Regular', 2000000, '1000000000000000', 100 from event;
 3. In Outsyd, sign in and link a verified email in Profile if you signed in with a wallet. Open **Outsyd Pro** and choose a billing cycle and plan. Paystack hosts the card form. The app independently verifies the paid reference and amount, grants access through the paid period, and uses verified renewals to extend it. The **Manage subscription** button opens Paystack’s billing page. [Paystack subscription management](https://paystack.com/docs/api/subscription/)
 4. Configure `TICKET_ENTRY_SECRET` with a random server-only value for signed ticket QR codes. Promoted test events issue NFTs on Sepolia. Live promoted events use Ethereum mainnet. Use `OUTSYD_SUPPORT_EMAIL` for the support inbox and route messages with the subject **Outsyd Pro Premium support** to your priority queue.
 
-Basic includes up to five upcoming published events and one admission per buyer per event. Premium adds group purchase controls, featured eligibility, verified badge review, analytics, team check-in, discount codes, guest distributions and CSV export. Each promoter manages their own events. Team members can check in attendees for events assigned to them. Owners request verification from their promoter profile and an operator sets the approval timestamps after review.
+Basic includes up to five upcoming published events and one admission per buyer per event. Premium adds group purchase controls, featured eligibility, analytics, team check-in, discount codes, guest distributions and CSV export. Both paid plans receive an Early Access checkmark after payment. Each promoter manages their own events. Team members can check in attendees for events assigned to them.
 
 The configured Paystack business receives both Pro subscriptions and NGN ticket revenue. Promoter ticket proceeds require a separate payout process. Refunded or disputed Pro subscriptions require an operator to review the paid-through date in Supabase and the renewal status in Paystack.
 

@@ -9,7 +9,7 @@ import { configuredAddress,configuredChain,chainClient } from './payments';
 import { requireCompletedProfile } from './profiles';
 import { verifyEntryCode } from './ticket-entry';
 
-const eventFields = 'id,slug,title,description,starts_at,ends_at,venue,city,category,image_url,published,is_test,max_tickets_per_user,promoter_featured,promoter_verified_at,ticket_types(id,name,price_kobo,eth_wei,capacity,active)';
+const eventFields = 'id,slug,title,description,starts_at,ends_at,venue,city,category,image_url,published,is_test,max_tickets_per_user,promoter_featured,promoter_verified_at,promoter_free_listing,ticket_types(id,name,price_kobo,eth_wei,capacity,active)';
 const profileFields = 'slug,name,city,bio,verified_at,verification_requested_at';
 const testDomain = () => proDomain()==='test';
 
@@ -41,9 +41,6 @@ export async function promoterDashboard(did:string,page:number):Promise<Promoter
 
 export async function savePromoterProfile(did:string,details:Pick<PromoterProfile,'name'|'city'|'bio'>) {
   await requirePro(did,'basic');
-  const approval = await db().rpc('outsyd_organizer_approved',{p_did:did,p_domain:proDomain()});
-  expected(approval.error);
-  if (!approval.data) throw new RequestError('Organizer approval is required for a public profile.',403);
   const member = await requireCompletedProfile(did);
   if (!member) throw new RequestError('Complete your personal profile first.',409);
   const database = db();

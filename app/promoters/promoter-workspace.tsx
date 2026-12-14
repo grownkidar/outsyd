@@ -6,7 +6,7 @@ import { CalendarDays,Plus,ScanLine } from 'lucide-react';
 import { formatEther,parseEther } from 'viem';
 import { eventDate,eventHref,money } from '@/lib/catalog';
 import type { PromoterDashboard,PromoterEvent,PromoterEventInput,PromoterProfile } from '@/lib/promoter';
-import { freeProPlan,proPlans,type ProAccess } from '@/lib/pro-plans';
+import { freeProPlan,freeTicketLimitKobo,proPlans,type ProAccess } from '@/lib/pro-plans';
 import { useAccount } from '../account';
 import { PageSkeleton } from '../page-skeleton';
 import { PremiumEventTools } from './premium-event-tools';
@@ -24,10 +24,10 @@ export function lagosTime(value:string) {
   return new Date(value+'+01:00').toISOString();
 }
 
-function EventEditor({event,premium,free,approved,onSubmit,cancel}:{event:PromoterEvent|null;premium:boolean;free:boolean;approved:boolean;onSubmit:(value:PromoterEventInput)=>Promise<void>;cancel:()=>void}) {
+function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|null;premium:boolean;free:boolean;onSubmit:(value:PromoterEventInput)=>Promise<void>;cancel:()=>void}) {
   const {api} = useAccount();
   const [category,setCategory] = useState(event?.category ?? categories[0]);
-  const [rows,setRows] = useState<Tier[]>(()=>free ? [] : event?.ticket_types.length
+  const [rows,setRows] = useState<Tier[]>(()=>event?.ticket_types.length
     ? event.ticket_types.map(({name,price_kobo,capacity,eth_wei,active})=>({name,price_kobo,capacity,eth_wei,active})) : [emptyTier]);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
@@ -40,7 +40,7 @@ function EventEditor({event,premium,free,approved,onSubmit,cancel}:{event:Promot
     setError('');
     try {
       const ticketTypes = rows.map(row=>{
-        const price = value('eth-'+row.name).trim();
+        const price = free ? '' : value('eth-'+row.name).trim();
         const wei = price ? parseEther(price) : null;
         if (wei!==null && wei<=0n) throw new Error('Enter a positive ETH price or leave it blank.');
         return {...row,eth_wei:wei?.toString() ?? null};
@@ -79,23 +79,28 @@ function EventEditor({event,premium,free,approved,onSubmit,cancel}:{event:Promot
         <label className="field">Tickets per buyer<input name="maximum" type="number" min={1} max={10} required defaultValue={event?.max_tickets_per_user ?? 1}/></label>
         <label className="choice"><input name="featured" type="checkbox" defaultChecked={event?.promoter_featured}/> Include in featured discovery</label>
       </>}
-      {!free && <fieldset className="pro-wide pro-tiers"><legend>Ticket tiers</legend>
+      <fieldset className="pro-wide pro-tiers"><legend>Ticket tiers</legend>
+        {free && <p className="muted">Each ticket can cost up to {money(freeTicketLimitKobo)}.</p>}
         {rows.map((row,index)=><div className="pro-tier" key={row.name}>
-          <strong>{row.name}</strong>
-          <label className="field">Price (₦)<input min={50} max={2000000} step="0.01" type="number" required value={row.price_kobo/100}
+          <div className="pro-tier-name"><strong>{row.name}</strong>
+            {!event?.published && (row.name==='VIP' || row.name==='VVIP') &&
+              <button type="button" className="plain danger-action pro-tier-remove" aria-label={'Remove '+row.name+' ticket tier'} disabled={busy}
+                onClick={()=>setRows(items=>items.filter(item=>item.name!==row.name))}>Remove</button>}
+          </div>
+          <label className="field">Price (₦)<input min={50} max={free ? freeTicketLimitKobo/100 : 2000000} step="0.01" type="number" required value={row.price_kobo/100}
             onChange={e=>setRows(items=>items.map((item,pos)=>pos===index ? {...item,price_kobo:Math.round(Number(e.target.value)*100)} : item))}/></label>
           <label className="field">Capacity<input min={1} max={100000} type="number" required value={row.capacity}
             onChange={e=>setRows(items=>items.map((item,pos)=>pos===index ? {...item,capacity:Number(e.target.value)} : item))}/></label>
-          <label className="field">ETH price<input name={'eth-'+row.name} inputMode="decimal" placeholder="Optional"
-            pattern="[0-9]+([.][0-9]{1,18})?" defaultValue={row.eth_wei ? formatEther(BigInt(row.eth_wei)) : undefined}/></label>
+          {!free && <label className="field">ETH price<input name={'eth-'+row.name} inputMode="decimal" placeholder="Optional"
+            pattern="[0-9]+([.][0-9]{1,18})?" defaultValue={row.eth_wei ? formatEther(BigInt(row.eth_wei)) : undefined}/></label>}
           <label className="choice"><input type="checkbox" checked={row.active} onChange={e=>setRows(items=>items.map((item,pos)=>pos===index ? {...item,active:e.target.checked} : item))}/> On sale</label>
         </div>)}
-        {nextTier && <button type="button" className="button secondary" onClick={()=>setRows(items=>[...items,{...emptyTier,name:nextTier}])}><Plus size={17}/> Add {nextTier}</button>}
-      </fieldset>}
+        {nextTier && <button type="button" className="button secondary" disabled={busy} onClick={()=>setRows(items=>[...items,{...emptyTier,name:nextTier}])}><Plus size={17}/> Add {nextTier}</button>}
+      </fieldset>
       {error && <p className="danger pro-wide" role="alert">{error}</p>}
       <div className="pro-actions pro-wide">
-        {!free && approved && <button className="button primary" type="submit" name="publish" value="yes" disabled={busy}>{busy ? 'Saving…' : event?.published ? 'Save event' : 'Publish event'}</button>}
-        <button className={'button '+(free ? 'primary' : 'secondary')} type="submit" name="publish" value="no" disabled={busy}>{busy && free ? 'Saving…' : event?.published ? 'Move to draft' : 'Save draft'}</button>
+        <button className="button primary" type="submit" name="publish" value="yes" disabled={busy}>{busy ? 'Saving…' : event?.published ? 'Save event' : 'Publish event'}</button>
+        <button className="button secondary" type="submit" name="publish" value="no" disabled={busy}>{event?.published ? 'Move to draft' : 'Save draft'}</button>
         <button className="plain" type="button" onClick={cancel}>Cancel</button>
       </div>
     </form>
@@ -132,7 +137,7 @@ function PublicProfile({profile,save}:{profile:PromoterProfile|null;save:(value:
   </section>;
 }
 
-export function PromoterWorkspace({access,approved,test,onManage,onUpgrade,managing}:{access:NonNullable<ProAccess>;approved:boolean;test:boolean;onManage:()=>void;onUpgrade:()=>void;managing:boolean}) {
+export function PromoterWorkspace({access,test,onManage,managing}:{access:NonNullable<ProAccess>;test:boolean;onManage:()=>void;managing:boolean}) {
   const {api,accountId} = useAccount();
   const [tab,setTab] = useState<'events'|'profile'|'analytics'>('events');
   const [editing,setEditing] = useState<PromoterEvent|null|undefined>();
@@ -163,35 +168,36 @@ export function PromoterWorkspace({access,approved,test,onManage,onUpgrade,manag
   const toolsEvent = premium ? data?.events.find(item=>item.id===selectedTools) : undefined;
   return <div className="promoter-workspace">
     <header className="pro-workspace-header">
-      <div><p className="pro-plan-status">{plan?.name} <span className="pro-active">Active</span>{test ? ' · Test workspace' : ''}</p><h2>Promoter workspace</h2>
+      <div><p className="pro-plan-status">{plan?.name}</p><h2>Promoter workspace</h2>
+      {test && <p className="muted">Test workspace</p>}
       {access.plan!=='free' && <p className="muted">{access.cycle==='monthly' ? 'Monthly' : 'Annual'} plan · Access through {new Intl.DateTimeFormat('en-NG',{dateStyle:'long',timeZone:'Africa/Lagos'}).format(new Date(access.paidUntil))}</p>}</div>
       <div className="pro-actions">
-        <button type="button" className="button secondary" onClick={onUpgrade}>{free ? 'View paid plans' : 'Change plan'}</button>
+        <Link className="button secondary" href="/promoters?view=plans">{free ? 'Subscribe for more benefits' : 'Change plan'}</Link>
         {!free && <button type="button" className="button secondary" onClick={onManage} disabled={managing}>{managing ? 'Opening Paystack…' : 'Manage subscription'}</button>}
       </div>
     </header>
     {!free && <nav className="pro-tabs" aria-label="Promoter workspace">
       <button type="button" aria-pressed={tab==='events'} onClick={()=>setTab('events')}>Events</button>
-      {approved && <button type="button" aria-pressed={tab==='profile'} onClick={()=>setTab('profile')}>Promoter profile</button>}
+      <button type="button" aria-pressed={tab==='profile'} onClick={()=>setTab('profile')}>Promoter profile</button>
       {premium && <button type="button" aria-pressed={tab==='analytics'} onClick={()=>setTab('analytics')}>Analytics</button>}
       <Link href={'/contact-support?topic='+access.plan+(premium ? '-priority' : '-promoter')}>{premium ? 'Priority support' : 'Support'}</Link>
     </nav>}
     {error && <div className="pro-billing-message" role="alert"><p>{error}</p><button className="plain" onClick={reload}>Retry</button></div>}
     {!data && !error && <PageSkeleton variant="promoters"/>}
-    {!free && approved && data && tab==='profile' && <PublicProfile profile={data.profile} save={async value=>{await action({action:'profile',value});reload();}}/>}
+    {!free && data && tab==='profile' && <PublicProfile profile={data.profile} save={async value=>{await action({action:'profile',value});reload();}}/>}
     {!free && data && totals && tab!=='profile' && <div className="pro-overview">
       <div><span>Tickets sold</span><strong>{totals.sold.toLocaleString()}</strong></div>
       <div><span>NGN sales</span><strong>{money(totals.revenue)}</strong></div>
       <div><span>Checked in</span><strong>{totals.checkedIn.toLocaleString()}</strong></div>
     </div>}
     {data && tab==='events' && <>
-      <div ref={editor}>{editing!==undefined && <EventEditor key={editing?.id ?? 'new'} event={editing} premium={premium} free={free} approved={approved} cancel={()=>setEditing(undefined)}
+      <div ref={editor}>{editing!==undefined && <EventEditor key={editing?.id ?? 'new'} event={editing} premium={premium} free={free} cancel={()=>setEditing(undefined)}
         onSubmit={async value=>{await action({action:'event',value});setEditing(undefined);reload();}}/>}</div>
       <section className="profile-panel pro-panel">
         <div className="pro-heading"><h2>Your events</h2>
           <button className="button primary" onClick={()=>setEditing(null)}><Plus size={18}/> Create event</button>
         </div>
-        {free && <p className="muted">Create drafts here. A paid plan unlocks publishing and ticket sales.</p>}
+        {free && <p className="muted">Create and publish events with tickets up to {money(freeTicketLimitKobo)}.</p>}
         {!free && !premium && <p className="muted">Basic includes up to five upcoming published events and one ticket per buyer per event.</p>}
         {data.events.length===0 && <div className="pro-empty"><CalendarDays size={24}/><p>No events yet.</p></div>}
         <div className="pro-event-list">{data.events.map(item=>{
@@ -202,7 +208,7 @@ export function PromoterWorkspace({access,approved,test,onManage,onUpgrade,manag
               <p className="muted">{eventDate(item.starts_at)} · {item.city} · {item.published ? 'Published' : 'Draft'}</p>
               {!free && <p className="muted">{metric?.sold ?? 0} sold · {metric?.checked_in ?? 0} checked in</p>}</div>
             <div className="pro-actions">
-              {(!free || !item.published) && <button className="plain" onClick={()=>setEditing(item)}>Edit</button>}
+              {(!free || !item.published || item.promoter_free_listing) && <button className="plain" onClick={()=>setEditing(item)}>Edit</button>}
               {item.published && <Link className="plain" href={eventHref(item.slug)}>Event link</Link>}
               {!free && <Link className="plain" href={'/promoters/check-in?event='+item.id}><ScanLine size={17}/> Check in</Link>}
               {premium && <button className="plain" aria-expanded={selectedTools===item.id} onClick={()=>setSelectedTools(selectedTools===item.id ? undefined : item.id)}>Event tools</button>}

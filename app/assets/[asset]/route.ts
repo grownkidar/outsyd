@@ -10,6 +10,8 @@ const publicAssets: Record<string,string> = {
   'avatar-female.png':'image/png',
   'outsyd-tee.webp':'image/webp',
   'outsyd-cap.webp':'image/webp',
+  'pro-free.webp':'image/webp',
+  'pro-free-cover.webp':'image/webp',
   'pro-basic.webp':'image/webp',
   'pro-premium.webp':'image/webp',
   'pro-basic-cover.webp':'image/webp',

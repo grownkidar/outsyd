@@ -22,7 +22,7 @@ export const promoterEventSchema = z.object({
 
 export type PromoterEventInput = z.infer<typeof promoterEventSchema>;
 export type PromoterEvent = Omit<PromoterEventInput,'id'|'ticket_types'> & {
-  id:string;slug:string;is_test:boolean;promoter_verified_at:string|null;
+  id:string;slug:string;is_test:boolean;promoter_verified_at:string|null;promoter_free_listing:boolean;
   ticket_types:(PromoterEventInput['ticket_types'][number]&{id:string})[];
 };
 export type PromoterProfile = z.infer<typeof promoterProfileSchema> & {slug:string;verification_requested_at:string|null;verified_at:string|null};

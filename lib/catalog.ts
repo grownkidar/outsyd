@@ -57,6 +57,7 @@ export type Event = {
   is_test?: boolean;
   max_tickets_per_user?: number;
   rating?: number | null;
+  promoter_free_listing?: boolean;
   collections?: Collection[];
   promoter?: {slug:string;name:string;badge:import('./organizer').ProBadgeState|null;premium:boolean};
   ticket_types: Tier[];

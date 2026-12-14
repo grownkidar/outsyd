@@ -24,7 +24,7 @@ export function registrationStatus(row:Awaited<ReturnType<typeof promoterRegistr
 }
 
 export async function submitOrganizer(did:string,domain:Domain,organizer:Organizer) {
-  if (!hasHostedDatabase()) throw new RequestError('Organizer registration is currently unavailable.',503);
+  if (!hasHostedDatabase()) throw new RequestError('Promoter registration is currently unavailable.',503);
   const member = await requireCompletedProfile(did);
   if (!member) throw new RequestError('Complete your personal profile first.',409);
   const {error} = await db().rpc('outsyd_submit_organizer',{
@@ -40,7 +40,7 @@ export async function requireOrganizer(did:string,domain:Domain) {
   const row = await promoterRegistration(did,domain);
   const {state} = registrationStatus(row);
   if (state==='not_started') throw new RequestError('Register as a promoter to continue.',403);
-  if (state==='suspended' || state==='revoked' || state==='rejected') throw new RequestError('Your organizer account is restricted. Contact support for help.',403);
+  if (state==='suspended' || state==='revoked' || state==='rejected') throw new RequestError('Your promoter account is restricted. Contact support for help.',403);
 }
 
 export function isOrganizerAdmin(did:string) {
@@ -49,7 +49,7 @@ export function isOrganizerAdmin(did:string) {
 }
 
 export function requireOrganizerAdmin(did:string) {
-  if (!isOrganizerAdmin(did)) throw new RequestError('Organizer review access is required.',403);
+  if (!isOrganizerAdmin(did)) throw new RequestError('Promoter management access is required.',403);
 }
 
 export async function reviewOrganizer(actor:string,did:string,domain:Domain,decision:OrganizerDecision,note:string) {

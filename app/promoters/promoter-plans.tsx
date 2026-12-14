@@ -1,66 +1,84 @@
 'use client';
 
-import { useState } from 'react';
+import { useLayoutEffect,useState } from 'react';
 import { Check } from 'lucide-react';
 import { money } from '@/lib/catalog';
-import { freeProPlan,proPlans,proPrice,type BillingCycle,type ProPlan } from '@/lib/pro-plans';
+import { earlyAccessDisclosure } from '@/lib/organizer';
+import { freeProPlan,proPlans,proPrice,type BillingCycle,type ProAccess,type ProPlan } from '@/lib/pro-plans';
+import { useAccount } from '../account';
 
-export function PromoterPlans({available,pending,busy,approved,freeActive,onSubscribe}:{
+const cards = [freeProPlan,...proPlans] as const;
+
+export function PromoterPlans({available,pending,busy,renewing,active,onFree,onSubscribe}:{
   available:Record<ProPlan,Record<BillingCycle,boolean>>;pending:{plan:ProPlan;cycle:BillingCycle}|null;
-  busy:boolean;onSubscribe:(plan:ProPlan,cycle:BillingCycle)=>void;
-  approved:boolean;freeActive:boolean;
+  busy:boolean;renewing:boolean;active:ProAccess;onFree:()=>void;onSubscribe:(plan:ProPlan,cycle:BillingCycle)=>void;
 }) {
+  const {accountId} = useAccount();
   const [selection,setCycle] = useState<BillingCycle>('monthly');
   const [accepted,setAccepted] = useState(false);
+  const acceptanceKey = accountId ? `outsyd:pro-disclosure:${earlyAccessDisclosure}:${accountId}` : null;
   const cycle = pending?.cycle ?? selection;
   const unit = cycle === 'annually' ? 'year' : 'month';
+  const paid = active && active.plan!=='free';
 
-  return <div className="pro-plans">
+  useLayoutEffect(()=>{
+    let saved = false;
+    try { saved = Boolean(acceptanceKey && localStorage.getItem(acceptanceKey)==='accepted'); } catch {}
+    setAccepted(saved);
+  },[acceptanceKey]);
+
+  function changeAcceptance(checked:boolean) {
+    setAccepted(checked);
+    if (!acceptanceKey) return;
+    try {
+      if (checked) localStorage.setItem(acceptanceKey,'accepted');
+      else localStorage.removeItem(acceptanceKey);
+    } catch {}
+  }
+
+  return <section className="pro-plans" aria-labelledby="pro-plans-title">
     <div className="pro-section-heading">
-      <h2>Plans for event promoters</h2>
+      <h2 id="pro-plans-title">Subscribe to Outsyd Pro</h2>
       <fieldset className="pro-billing" aria-label="Billing cycle">
         {(['monthly','annually'] as const).map((value)=><label key={value}>
-          <input name="billing-cycle" type="radio" value={value} checked={cycle === value} disabled={busy || Boolean(pending)} onChange={()=>setCycle(value)}/>
-          <span>{value === 'monthly' ? 'Monthly' : 'Annually'}</span>
+          <input name="billing-cycle" type="radio" value={value} checked={cycle===value} disabled={busy || Boolean(pending)} onChange={()=>setCycle(value)}/>
+          <span>{value==='monthly' ? 'Monthly' : 'Annually'}</span>
         </label>)}
       </fieldset>
     </div>
-    <article className="pro-plan pro-free-plan">
-      <div><h3>Outsyd Pro {freeProPlan.name}</h3><p>{freeProPlan.benefits[0]}</p></div>
-      <strong className="pro-free-price">{money(0)}</strong>
-      {freeActive ? <span className="pro-active">Active</span> : <span>{approved ? 'Included' : 'Available after approval'}</span>}
-    </article>
-    <div className="profile-panel pro-panel stack">
-      <p>Paid features activate after Paystack confirms payment. Organizer approval unlocks publishing and the Early Access checkmark. Official NIN and facial verification is coming later and will be required to retain your checkmark.</p>
-      <label className="choice"><input type="checkbox" checked={accepted} onChange={event=>setAccepted(event.target.checked)}/> I understand the Early Access terms.</label>
-    </div>
-    {!available.basic[cycle] && !available.premium[cycle] && <p className="notice">Subscription checkout will be available once Paystack is connected.</p>}
     <div className="pro-plan-grid">
-      {proPlans.map((plan)=><article key={plan.id} className="pro-plan" data-plan={plan.id}>
-        <div className="pro-plan-cover">
-          <img src={'/assets/pro-'+plan.id+'.webp'}
-            srcSet={'/assets/pro-'+plan.id+'.webp 900w, /assets/pro-'+plan.id+'-cover.webp 1440w'}
-            sizes="(max-width: 700px) calc(100vw - 32px), (max-width: 920px) calc(100vw - 220px), calc((93.4vw - 209px) / 2)"
-            alt="" width="1440" height="960"/>
-          <div className="pro-plan-cover-text">
-            <span className="pro-wordmark"><img src="/assets/outsyd-mark-dark.svg" alt="Outsyd" width="105" height="26"/> Pro</span>
-            <h3>{plan.name}</h3>
+      {cards.map(plan=>{
+        const id = plan.id;
+        const isFree = id==='free';
+        const isActive = active?.plan===id;
+        return <article key={id} className="pro-plan" data-plan={id}>
+          <div className="pro-plan-cover">
+            <img src={'/assets/pro-'+id+'.webp'}
+              srcSet={'/assets/pro-'+id+'.webp 900w, /assets/pro-'+id+'-cover.webp 1440w'}
+              sizes="(max-width: 950px) 100vw, 30vw" alt="" width="1440" height="960"/>
+            <div className="pro-plan-cover-text">
+              <span className="pro-wordmark"><img src="/assets/outsyd-mark-dark.svg" alt="Outsyd" width="105" height="26"/> Pro</span>
+              <h3>{plan.name}</h3>
+            </div>
           </div>
-        </div>
-        <div className="pro-plan-content">
-          <div className="pro-plan-intro">
-            <p className="muted">{plan.audience}</p>
-            {plan.id === 'premium' && <span className="pro-recommended">Recommended</span>}
+          <div className="pro-plan-content">
+            <div className="pro-plan-intro"><p className="muted">{plan.audience}</p></div>
+            <p className="pro-plan-price"><strong>{money(proPrice(plan.monthlyKobo,cycle))}</strong>{!isFree && <span> / {unit}</span>}</p>
+            {isActive ? <p className="pro-active pro-card-active">Active</p>
+              : isFree ? <button className="button secondary" type="button" disabled={busy || Boolean(paid)} onClick={onFree}>Choose Free</button>
+                : <button className={'button '+(id==='premium' ? 'primary' : 'secondary')} type="button"
+                  disabled={!accepted || busy || renewing || Boolean(paid) || !available[id][cycle] || Boolean(pending && pending.plan!==id)}
+                  onClick={()=>onSubscribe(id,cycle)}>{pending?.plan===id ? 'Resume checkout' : 'Subscribe to '+plan.name}</button>}
+            <p className="pro-plan-headline">{plan.headline}</p>
+            <ul>{plan.benefits.map(benefit=><li key={benefit}><Check size={16} aria-hidden="true"/>{benefit}</li>)}</ul>
           </div>
-          <p className="pro-plan-price"><strong>{money(proPrice(plan.monthlyKobo,cycle))}</strong><span> / {unit}</span></p>
-          <button className={'button '+(plan.id === 'premium' ? 'primary' : 'secondary')} type="button"
-            disabled={!accepted || busy || !available[plan.id][cycle] || Boolean(pending && pending.plan!==plan.id)} onClick={()=>onSubscribe(plan.id,cycle)}>
-            {pending?.plan===plan.id ? 'Resume checkout' : 'Subscribe to '+plan.name}
-          </button>
-          <p className="pro-plan-headline">{plan.headline}</p>
-          <ul>{plan.benefits.map((benefit)=><li key={benefit}><Check size={16} aria-hidden="true"/>{benefit}</li>)}</ul>
-        </div>
-      </article>)}
+        </article>;
+      })}
     </div>
-  </div>;
+    {!available.basic[cycle] && !available.premium[cycle] && <p className="notice">Paid checkout will be available once Paystack is connected.</p>}
+    <div className="profile-panel pro-panel stack">
+      <p>Paid features and the Early Access checkmark activate after Paystack confirms payment. Once official identity verification is available, you’ll need to complete it to retain your checkmark.</p>
+      <label className="choice"><input type="checkbox" checked={accepted} onChange={event=>changeAcceptance(event.target.checked)}/> I understand the Early Access terms.</label>
+    </div>
+  </section>;
 }

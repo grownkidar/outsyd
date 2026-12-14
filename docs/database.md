@@ -78,4 +78,4 @@ Ethereum publicly exposes wallet addresses, token IDs and NFT metadata. An ETH p
 
 `events.promoter_did` ties a listing to its owner. Premium badges and featured eligibility depend on an active entitlement. Each signed entry code is valid for two minutes and is tied to the ticket’s current owner and latest confirmed transfer. The check-in function validates that state before admitting the guest.
 
-Organizer registration, early-access eligibility, admin review, and verification rollout are covered in [the Outsyd Pro implementation report](outsyd-pro.md).
+Promoter registration, Early Access eligibility, account moderation, and verification rollout are covered in [the Outsyd Pro implementation report](outsyd-pro.md).

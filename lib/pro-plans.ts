@@ -37,7 +37,12 @@ export const proPlans = [
 
 export const proPrice = (monthlyKobo:number,cycle:BillingCycle) => monthlyKobo * (cycle === 'annually' ? 12 : 1);
 export type ProPlan = (typeof proPlans)[number]['id'];
-export const freeProPlan = {id:'free',name:'Free',benefits:['Create and edit event drafts']} as const;
+export const freeTicketLimitKobo = 200000;
+export const freeProPlan = {
+  id:'free',name:'Free',monthlyKobo:0,audience:'For promoters getting started',
+  headline:'Create and publish events.',
+  benefits:['Create and publish events','Set ticket prices up to ₦2,000'],
+} as const;
 export type ProAccess = {plan:ProPlan;cycle:BillingCycle;paidUntil:string;status:string|null} | {plan:'free'} | null;
 export type ProBilling = {
   access:ProAccess;

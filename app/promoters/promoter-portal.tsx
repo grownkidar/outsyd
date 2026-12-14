@@ -2,6 +2,7 @@
 
 import { useCallback,useEffect,useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { money } from '@/lib/catalog';
 import { earlyAccessDisclosure,organizerTermsVersion,type Organizer } from '@/lib/organizer';
 import { proPlans,type ProBilling } from '@/lib/pro-plans';
@@ -24,18 +25,18 @@ function downloadReceipt(payment:ProBilling['history'][number]) {
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-export function PromoterPortal({reference}:{reference?:string}) {
+export function PromoterPortal({reference,showPlans}:{reference?:string;showPlans:boolean}) {
   const {accountId} = useAccount();
-  return <AccountPromoterPortal key={accountId} reference={reference}/>;
+  return <AccountPromoterPortal key={accountId} reference={reference} showPlans={showPlans}/>;
 }
 
-function AccountPromoterPortal({reference}:{reference?:string}) {
+function AccountPromoterPortal({reference,showPlans}:{reference?:string;showPlans:boolean}) {
   const {api} = useAccount();
+  const router = useRouter();
   const [billing,setBilling] = useState<ProBilling>();
   const [error,setError] = useState('');
   const [busy,setBusy] = useState(false);
   const [retry,setRetry] = useState(0);
-  const [showPlans,setShowPlans] = useState(false);
   const action = useCallback(<T,>(body:object,signal?:AbortSignal)=>api<T>('/api/pro-billing',{
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal,
   }),[api]);
@@ -77,6 +78,10 @@ function AccountPromoterPortal({reference}:{reference?:string}) {
   }
   const go = (body:object)=>void run<{url:string}>(body,({url})=>window.location.assign(url));
   const register = (organizer:Organizer)=>void run<ProBilling>({action:'register',terms:organizerTermsVersion,organizer},setBilling);
+  const chooseFree = ()=>void run<ProBilling>({action:'free'},result=>{
+    setBilling(result);
+    if (showPlans) router.replace('/promoters');
+  });
   const registration = billing?.registration;
   const approved = registration?.state==='approved';
   const restricted = registration && ['suspended','revoked','rejected'].includes(registration.state);
@@ -89,13 +94,12 @@ function AccountPromoterPortal({reference}:{reference?:string}) {
       {error.includes('email') && <Link className="plain" href="/profile">Link an email in Profile</Link>}
     </div>}
     {!billing && !error && <PageSkeleton variant="promoters"/>}
-    {billing?.administrator && <Link className="plain pro-back-workspace" href="/admin/promoters">Organizer review</Link>}
-    {registration && !approved && (paid || restricted || registration.note || !registration.available || registration.state==='pending_review') && <section className="profile-panel pro-panel stack">
+    {billing?.administrator && <Link className="plain pro-back-workspace" href="/admin/promoters">Promoter management</Link>}
+    {registration && !approved && (paid || restricted || registration.note || !registration.available) && <section className="profile-panel pro-panel stack">
       {paid && <p className="pro-active">{proPlans.find(plan=>plan.id===paid.plan)?.name} · Active</p>}
-      {registration.state==='pending_review' && <p role="status">Your organizer application is under review. Publishing and your public checkmark become available after approval.</p>}
-      {restricted && <p role="status">Your organizer account is restricted. <Link className="plain" href="/contact-support">Contact support</Link></p>}
+      {restricted && <p role="status">Your promoter account is restricted. <Link className="plain" href="/contact-support">Contact support</Link></p>}
       {registration.note && <p>{registration.note}</p>}
-      {!registration.available && <p className="notice">Organizer registration is currently unavailable.</p>}
+      {!registration.available && <p className="notice">Promoter registration is currently unavailable.</p>}
       {paid && restricted && <button className="button secondary" disabled={busy} onClick={()=>go({action:'manage'})}>Manage subscription</button>}
     </section>}
     {registration?.available && (registration.state==='not_started' || registration.state==='additional_information_required') &&
@@ -106,18 +110,17 @@ function AccountPromoterPortal({reference}:{reference?:string}) {
       <p>Payment confirmation is pending. Your paid plan activates when Paystack verifies it.</p>
       <button className="plain" onClick={refresh}>Check payment</button>
     </div>}
-    {billing?.access && submitted && !restricted && !showPlans && <PromoterWorkspace key={billing.access.plan}
-      access={billing.access} approved={approved} test={billing.domain==='test'}
-      onManage={()=>go({action:'manage'})} onUpgrade={()=>setShowPlans(true)} managing={busy}/>}
-    {billing && submitted && !restricted && (!billing.access || showPlans) && <>
-      {showPlans && <button className="plain pro-back-workspace" onClick={()=>setShowPlans(false)}>Back to workspace</button>}
+    {billing?.access && approved && !showPlans && <PromoterWorkspace key={billing.access.plan}
+      access={billing.access} test={billing.domain==='test'} onManage={()=>go({action:'manage'})} managing={busy}/>}
+    {billing && approved && (!billing.access || showPlans) && <>
+      {showPlans && billing.access && <Link className="plain pro-back-workspace" href="/promoters">Back to workspace</Link>}
       {(billing.renewing || paid) && <div className="pro-billing-message">
         <p>To change plans, turn off renewal in Paystack. You can choose a different plan after your current paid period ends.</p>
         <button className="button secondary" disabled={busy} onClick={()=>go({action:'manage'})}>Manage subscription</button>
       </div>}
       {billing.domain==='test' && <p className="notice">Paystack test mode. Use a test card for this workspace.</p>}
-      <PromoterPlans available={billing.available} pending={billing.pending} busy={busy || billing.renewing || Boolean(paid)}
-        approved={approved} freeActive={billing.access?.plan==='free'}
+      <PromoterPlans available={billing.available} pending={billing.pending} busy={busy} renewing={billing.renewing}
+        active={billing.access} onFree={chooseFree}
         onSubscribe={(plan,cycle)=>go({action:'checkout',plan,cycle,disclosure:earlyAccessDisclosure})}/>
     </>}
     {billing?.history.length ? <details className="profile-panel pro-panel">
