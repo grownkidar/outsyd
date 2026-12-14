@@ -42,6 +42,7 @@ export default function Checkout({event,tier,selectTier,availability,requestSign
   const [promo,setPromo] = useState('');
   const [error,setError] = useState('');
   const [busy,setBusy] = useState(false);
+  const [acceptTestnetTicket,setAcceptTestnetTicket] = useState(false);
   const limit = event.sandbox ? 1 : event.max_tickets_per_user ?? 1;
   const [quantity,setQuantity] = useState(Math.min(initialQuantity,limit));
 
@@ -51,9 +52,10 @@ export default function Checkout({event,tier,selectTier,availability,requestSign
     address.toLowerCase() === wallet.address.toLowerCase()));
   const wallet = walletsForCheckout.find((item) => item.address === walletChoice) ?? walletsForCheckout[0];
   const testing = event.sandbox === true;
+  const livePaystackOnSepolia = availability.livePaystackOnSepolia && !event.is_test && !testing;
   const recipient = wallet?.address ?? (testing ? linkedAddresses[0] : undefined);
   const supportedMethods = methods.filter(([value]) => {
-    if (value === 'eth') return Boolean(tier.eth_wei);
+    if (value === 'eth') return !livePaystackOnSepolia && Boolean(tier.eth_wei);
     return tier.price_kobo * quantity >= (value === 'card' ? 5000 : 10000);
   });
   const checkoutMethod = supportedMethods.some(([name]) => name === method) ? method : supportedMethods[0]?.[0];
@@ -80,7 +82,7 @@ export default function Checkout({event,tier,selectTier,availability,requestSign
 
   async function pay(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!recipient || busy || !user || !methodReady || !profileComplete(profile)) return;
+    if (!recipient || busy || !user || !methodReady || !profileComplete(profile) || (livePaystackOnSepolia && !acceptTestnetTicket)) return;
     setError('');
     setBusy(true);
     if (testing) {
@@ -99,6 +101,7 @@ export default function Checkout({event,tier,selectTier,availability,requestSign
     try {
       const session = await api<PaymentSession>({
         action:'reserve', id, tier:tier.id, wallet:wallet.address, method:checkoutMethod, quantity,
+        ...(livePaystackOnSepolia ? {acceptTestnetTicket} : {}),
         ...(checkoutMethod === 'eth' ? {} : { email:receiptEmail }),
         ...(promoCode ? {promo:promoCode} : {}),
       });
@@ -151,6 +154,10 @@ export default function Checkout({event,tier,selectTier,availability,requestSign
       </label>}
       {!methodReady && <p className="notice" role="status">Payment is currently unavailable for this method.</p>}
       {checkoutMethod !== 'eth' && methodReady && !availability.liveCard && <p className="muted">Paystack test mode uses a test card.</p>}
+      {livePaystackOnSepolia && <label className="choice">
+        <input type="checkbox" checked={acceptTestnetTicket} onChange={event=>setAcceptTestnetTicket(event.target.checked)} required/>
+        I understand this charges real naira and issues the NFT on Base Sepolia, a test network.
+      </label>}
       </> : <p className="notice">Payment is unavailable for this tier.</p>}
       {buyerReady && <>
         {walletSetup}
@@ -168,7 +175,7 @@ export default function Checkout({event,tier,selectTier,availability,requestSign
       {!ready || (authenticated && profileLoading) ? <button type="button" className="button primary" aria-busy="true" disabled>Get ticket</button>
         : !authenticated ? <button type="button" className="button primary" onClick={()=>requestSignIn(quantity)}>Get ticket</button>
         : !buyerReady ? <Link className="button primary" href={withReturnPath('/onboarding',eventHref(event.slug,tier.id,quantity,backHref))}>Complete profile</Link>
-        : <button type="submit" className="button primary" disabled={busy || !recipient || !methodReady}>
+        : <button type="submit" className="button primary" disabled={busy || !recipient || !methodReady || (livePaystackOnSepolia && !acceptTestnetTicket)}>
           {busy ? (testing ? 'Issuing ticket…' : 'Opening checkout…') : 'Get ticket'}
         </button>}
       </div>

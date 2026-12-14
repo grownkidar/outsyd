@@ -10,7 +10,7 @@ export default async function scheduleMainnetTickets(_request,context) {
     method:'POST',headers:{Authorization:'Bearer '+worker.secret},redirect:'error',signal:AbortSignal.timeout(12000),
   }).catch(()=>null);
   if (!response || response.status!==202) {
-    throw new Error(`Netlify did not queue the Base Mainnet worker (${response?.status ?? 'unreachable'}).`);
+    throw new Error(`Netlify did not queue the live ticket worker (${response?.status ?? 'unreachable'}).`);
   }
   return new Response(null,{status:204});
 }

@@ -16,6 +16,7 @@ const uuid = z.uuid();
 const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('reserve'), id: uuid, tier: uuid, wallet: z.string().refine((value) => isAddress(value)),
     method: z.enum(['card','bank_transfer','eth']), email: z.email().max(254).optional(), quantity: z.number().int().min(1).max(10).default(1),
+    acceptTestnetTicket:z.boolean().optional(),
     promo:z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{3,20}$/).optional() }),
   z.object({ action: z.literal('verify'), id: uuid, hash: z.string().regex(/^0x[0-9a-fA-F]{64}$/).optional() }),
   z.object({ action: z.literal('test'), tier: z.string().max(32), wallet: z.string().refine((value) => isAddress(value)) }),
@@ -54,6 +55,9 @@ export function POST(request: Request) {
       if (!(input.method === 'eth' ? availability.eth : availability.card)) {
         throw new RequestError('Checkout is being set up for this payment method.',503);
       }
+      if (availability.livePaystackOnSepolia && !input.acceptTestnetTicket) {
+        throw new RequestError('Confirm that this NGN payment issues a Base Sepolia ticket.',400);
+      }
       configuredAddress('NFT_CONTRACT_ADDRESS');
       required('NFT_MINTER_PRIVATE_KEY');
       requireTicketRpcUrl();
@@ -69,7 +73,7 @@ export function POST(request: Request) {
       if (tier.error) throw tier.error;
       const event = tier.data?.events as unknown as {promoter_did:string|null;is_test:boolean}|undefined;
       const chain = configuredChain();
-      if (event && (event.is_test!==paystackTestMode() || !ticketChainMatchesMode(chain.id,event.is_test))) {
+      if (event && (event.is_test!==paystackTestMode() || !ticketChainMatchesMode(chain.id,event.is_test,availability.livePaystackOnSepolia))) {
         throw new RequestError('The ticket issuer is unavailable in this payment environment.',503);
       }
       const { data, error } = await database.rpc('outsyd_reserve_event_checkout', {
@@ -85,12 +89,6 @@ export function POST(request: Request) {
 
     const order = await getOrder(input.id,did);
     if (!order) throw new RequestError('Order not found.',404);
-    if (input.hash && order.status === 'pending' && order.method === 'eth') {
-      const { error } = await db().from('orders').update({ submitted_hash: input.hash.toLowerCase() })
-        .eq('id',order.id).eq('privy_did',did).eq('status','pending');
-      if (error) throw error;
-      order.submitted_hash = input.hash.toLowerCase();
-    }
-    return { status: await verifyPayment(order) };
+    return { status: await verifyPayment(order,input.hash) };
   });
 }

@@ -13,5 +13,5 @@ export default async function runMainnetTickets(request,context) {
   const expected = Buffer.from('Bearer '+worker.secret);
   if (actual.length!==expected.length || !timingSafeEqual(actual,expected)) return;
 
-  console.log(await callTicketWorker(worker.origin,worker.secret,8453));
+  console.log(await callTicketWorker(worker.origin,worker.secret,worker.chainId));
 }

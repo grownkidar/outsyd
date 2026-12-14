@@ -6,6 +6,7 @@ import { db, getOrder, required } from './db';
 import { chainClient, confirmations, configuredAddress, configuredChain } from './payments';
 import { ticketMetadata } from './ticket-metadata';
 import { requireTicketRpcUrl } from './ticket-rpc';
+import { paystackTestMode } from './mode';
 
 const abi = parseAbi(['function mint(address recipient,uint256 tokenId,string uri)', 'function ownerOf(uint256 tokenId) view returns (address)']);
 type Job = {
@@ -18,7 +19,7 @@ export async function runMint() {
   const lease = randomUUID();
   const chain = configuredChain();
   const { data, error } = await database.rpc('claim_outsyd_ticket', {
-    p_lease:lease,p_chain:chain.id,p_contract:configuredAddress('NFT_CONTRACT_ADDRESS').toLowerCase(),
+    p_lease:lease,p_chain:chain.id,p_contract:configuredAddress('NFT_CONTRACT_ADDRESS').toLowerCase(),p_test:paystackTestMode(),
   });
   if (error) throw error;
   const job = data?.[0] as Job | undefined;

@@ -1,9 +1,10 @@
 import 'server-only';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createPublicClient, getAddress, http, isAddress, toHex, type Hash } from 'viem';
-import { ticketChain } from '@/lib/ticket-chains';
+import { ticketChain,ticketChainMatchesMode } from '@/lib/ticket-chains';
 import { requireTicketRpcUrl } from './ticket-rpc';
 import { db, RequestError, required, type Order } from './db';
+import { livePaystackOnBaseSepolia,paystackTestMode } from './mode';
 
 export const configuredChain = () => {
   const chain = ticketChain(process.env.NEXT_PUBLIC_CHAIN_ID);
@@ -84,8 +85,17 @@ async function settle(order: Order, ref: string, paidAt: Date) {
   return data as string;
 }
 
-export async function verifyPayment(order: Order) {
+export async function verifyPayment(order: Order, submittedHash?:string) {
   if (order.status !== 'pending') return order.status;
+  const test = paystackTestMode();
+  const temporary = livePaystackOnBaseSepolia();
+  const database = db();
+  const {data,error} = await database.from('ticket_types').select('events!inner(is_test)').eq('id',order.ticket_type_id).single();
+  if (error) throw error;
+  const event = data.events as unknown as {is_test:boolean};
+  if (event.is_test!==test || order.chain_id!==configuredChain().id || !ticketChainMatchesMode(order.chain_id,test,temporary)) {
+    throw new RequestError('This order belongs to a different checkout environment.',409);
+  }
   if (order.method !== 'eth') {
     const reference = providerRef(order.id);
     const data = await paystack<{ status:string; amount:number; currency:string; reference:string; channel:string; paid_at:string }>(
@@ -98,6 +108,14 @@ export async function verifyPayment(order: Order) {
     return settle(order, 'paystack:' + reference, new Date(data.paid_at));
   }
 
+  if (temporary) throw new RequestError('This checkout accepts NGN payments through Paystack.',409);
+  if (submittedHash) {
+    const hash = submittedHash.toLowerCase();
+    const {error} = await database.from('orders').update({submitted_hash:hash})
+      .eq('id',order.id).eq('privy_did',order.privy_did).eq('status','pending');
+    if (error) throw error;
+    order.submitted_hash = hash;
+  }
   if (!order.submitted_hash) return 'pending';
   const client = chainClient();
   if (await client.getChainId() !== order.chain_id) throw new Error('ETH checkout network does not match.');

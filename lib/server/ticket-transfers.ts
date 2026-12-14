@@ -4,7 +4,7 @@ import { BaseError, ContractFunctionRevertedError, createWalletClient, encodeFun
 import { privateKeyToAccount } from 'viem/accounts';
 import { linkedWallet,linkedWalletAddresses } from './auth';
 import { db,RequestError,required } from './db';
-import { hasHostedDatabase } from './mode';
+import { hasHostedDatabase,paystackTestMode } from './mode';
 import { chainClient,confirmations,configuredAddress,configuredChain } from './payments';
 import { requireTicketRpcUrl,ticketRpcUrl } from './ticket-rpc';
 
@@ -66,7 +66,7 @@ export async function runTransfer() {
   const lease = randomUUID();
   const chain = configuredChain();
   const {data,error} = await database.rpc('claim_outsyd_transfer',{
-    p_lease:lease,p_chain:chain.id,p_contract:configuredAddress('NFT_CONTRACT_ADDRESS').toLowerCase(),
+    p_lease:lease,p_chain:chain.id,p_contract:configuredAddress('NFT_CONTRACT_ADDRESS').toLowerCase(),p_test:paystackTestMode(),
   });
   if (error) throw error;
   const job = data?.[0] as TransferJob | undefined;

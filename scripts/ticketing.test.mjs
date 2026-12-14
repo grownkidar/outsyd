@@ -35,6 +35,9 @@ test('Home ranks private interests and fills only eligible city placements',()=>
   assert.ok(!recommendedEvents(listings,[],[],now).some(item=>item.id==='sold-out'));
   assert.equal(ticketChainMatchesMode(8453,false),true);
   assert.equal(ticketChainMatchesMode(84532,false),false);
+  assert.equal(ticketChainMatchesMode(84532,false,true),true);
+  assert.equal(ticketChainMatchesMode(11155111,false,true),false);
+  assert.equal(ticketChainMatchesMode(8453,true,true),false);
   assert.equal(ticketExplorer(8453,'0xabc','42').url,'https://basescan.org/nft/0xabc/42');
   assert.equal(ticketExplorer(11155111,'0xabc','42').name,'Etherscan');
 });
@@ -416,9 +419,10 @@ test('database enforces availability, stable order IDs, payment idempotency, min
     await assert.rejects(reserve(randomUUID()), /sold out/);
 
     const lease = randomUUID();
-    const claimMint = (chain,issuer)=>sql.query('select order_id from claim_outsyd_ticket($1,$2,$3)',[lease,chain,issuer]);
+    const claimMint = (chain,issuer,test=false)=>sql.query('select order_id from claim_outsyd_ticket($1,$2,$3,$4)',[lease,chain,issuer,test]);
     assert.equal((await claimMint(84532,contract)).rows.length,0);
     assert.equal((await claimMint(11155111,address)).rows.length,0);
+    assert.equal((await claimMint(11155111,contract,true)).rows.length,0);
     assert.equal((await claimMint(11155111,contract)).rows[0].order_id,id);
     assert.equal((await sql.query('select order_id from claim_outsyd_ticket($1)',[randomUUID()])).rows.length,0);
 
@@ -465,9 +469,10 @@ test('database enforces availability, stable order IDs, payment idempotency, min
     const queued = (await transfer(bulkBuyer,address,recipient)).rows[0].id;
     assert.equal((await transfer(bulkBuyer,address,recipient)).rows[0].id,queued);
     await assert.rejects(transfer(bulkBuyer,address,'0x'+'4'.repeat(40)),/transfer in progress/);
-    const claimTransfer = (chain,issuer)=>sql.query('select id from claim_outsyd_transfer($1,$2,$3)',[lease,chain,issuer]);
+    const claimTransfer = (chain,issuer,test=false)=>sql.query('select id from claim_outsyd_transfer($1,$2,$3,$4)',[lease,chain,issuer,test]);
     assert.equal((await claimTransfer(84532,contract)).rows.length,0);
     assert.equal((await claimTransfer(11155111,address)).rows.length,0);
+    assert.equal((await claimTransfer(11155111,contract,true)).rows.length,0);
     assert.equal((await claimTransfer(11155111,contract)).rows[0].id,queued);
     await sql.query('update ticket_transfers set tx_hash=$1 where id=$2',['0x'+'2'.repeat(64),queued]);
     await sql.query('select confirm_outsyd_transfer($1,$2)',[queued,lease]);

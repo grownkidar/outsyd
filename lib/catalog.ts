@@ -10,7 +10,7 @@ export const collections = [
   ['rave','Rave'], ['recommended','Recommended'], ['tech-junkie','Tech Junkie'], ['workout','Workout'],
 ] as const;
 export type Collection = typeof collections[number][0];
-export type CheckoutAvailability = {card:boolean;eth:boolean;liveCard:boolean};
+export type CheckoutAvailability = {card:boolean;eth:boolean;liveCard:boolean;livePaystackOnSepolia?:boolean};
 export const eventSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const promoterSlugPattern = /^[a-z0-9_]{3,24}$/;
 
