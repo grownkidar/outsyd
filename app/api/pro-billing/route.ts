@@ -1,0 +1,43 @@
+import { z } from 'zod';
+import { authenticate } from '@/lib/server/auth';
+import { answer,RequestError } from '@/lib/server/db';
+import { requireActiveMember } from '@/lib/server/member-settings';
+import { manageProBilling,proDomain,proStatus,startProCheckout,verifyProCheckout } from '@/lib/server/pro-billing';
+import { activateFree,startPromoterRegistration } from '@/lib/server/promoter-registration';
+import { proReferencePrefix } from '@/lib/pro-plans';
+
+const actions = z.discriminatedUnion('action',[
+  z.object({action:z.literal('checkout'),plan:z.enum(['basic','premium']),cycle:z.enum(['monthly','annually'])}),
+  z.object({action:z.literal('verify'),reference:z.string().refine((value)=>value.startsWith(proReferencePrefix) && z.uuid().safeParse(value.slice(proReferencePrefix.length)).success)}),
+  z.object({action:z.literal('manage')}),
+  z.object({action:z.literal('free')}),
+  z.object({action:z.literal('register'),consent:z.literal(true)}),
+]);
+
+export function GET(request:Request) {
+  return answer(async()=>{
+    const did = await authenticate(request);
+    await requireActiveMember(did);
+    return proStatus(did);
+  });
+}
+
+export function POST(request:Request) {
+  return answer(async()=>{
+    const did = await authenticate(request);
+    await requireActiveMember(did);
+    const parsed = actions.safeParse(await request.json().catch(()=>null));
+    if (!parsed.success) throw new RequestError('Choose a valid subscription action.',400);
+    const input = parsed.data;
+    if (input.action==='checkout') return startProCheckout(did,input.plan,input.cycle);
+    if (input.action==='manage') return manageProBilling(did);
+    if (input.action==='register') return startPromoterRegistration(did,proDomain());
+    if (input.action==='free') {
+      await activateFree(did,proDomain());
+      return proStatus(did);
+    }
+    const status = await verifyProCheckout(input.reference.slice(proReferencePrefix.length),did);
+    if (status==='missing') throw new RequestError('This subscription checkout was not found.',404);
+    return {status,...await proStatus(did)};
+  });
+}

@@ -1,0 +1,50 @@
+export type BillingCycle = 'monthly' | 'annually';
+
+export const proPlans = [
+  {
+    id:'basic',name:'Basic',monthlyKobo:500000,audience:'For emerging event promoters',
+    headline:'Create events. Sell tickets. Manage everything.',
+    benefits:[
+      'Create and publish events',
+      'Public promoter profile',
+      'Custom ticket prices and categories',
+      'Secure ticket sales and payments',
+      'Digital tickets and QR check-in',
+      'Basic sales and attendance tracking',
+      'Shareable event links',
+      'Standard promoter support',
+    ],
+  },
+  {
+    id:'premium',name:'Premium',monthlyKobo:1000000,audience:'For professional and growing promoters',
+    headline:'Get verified. Reach more people. Grow your events.',
+    benefits:[
+      'Everything in Basic',
+      'Verified Promoter checkmark',
+      'Verified Event checkmark',
+      'Buy multiple tickets in one transaction',
+      'Bulk ticket distribution for guests and teams',
+      'Unlimited event listings',
+      'Advanced sales and revenue analytics',
+      'Featured event discovery placement',
+      'Discount codes and promotional campaigns',
+      'Team access and check-in management',
+      'Attendee data export',
+      'Priority promoter support',
+    ],
+  },
+] as const;
+
+export const proPrice = (monthlyKobo:number,cycle:BillingCycle) => monthlyKobo * (cycle === 'annually' ? 12 : 1);
+export type ProPlan = (typeof proPlans)[number]['id'];
+export const freeProPlan = {id:'free',name:'Free',benefits:['Create and edit event drafts']} as const;
+export type ProAccess = {plan:ProPlan;cycle:BillingCycle;paidUntil:string;status:string|null} | {plan:'free'} | null;
+export type ProBilling = {
+  access:ProAccess;
+  pending:{plan:ProPlan;cycle:BillingCycle;reference:string}|null;
+  available:Record<ProPlan,Record<BillingCycle,boolean>>;
+  domain:'live'|'test';
+  renewing:boolean;
+  registration:{available:boolean;state:'new'|'pending'|'failed'|'verified'};
+};
+export const proReferencePrefix = 'outsyd-pro-';

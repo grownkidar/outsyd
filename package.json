@@ -3,26 +3,37 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --turbopack",
+    "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --test scripts/*.test.mjs",
+    "deploy:contract": "node --env-file=.env.local scripts/deploy.mjs",
+    "setup:local-chain": "node scripts/setup-local-chain.mjs",
+    "seed:payment-test": "node --env-file-if-exists=.env.local scripts/seed-payment-test.mjs",
+    "seed:catalog": "node --env-file-if-exists=.env.local scripts/seed-catalog.mjs",
+    "sync:media": "node --env-file-if-exists=.env.local scripts/sync-media.mjs",
+    "design:figma": "node design/figma/build.mjs"
   },
   "dependencies": {
-    "@supabase/ssr": "^0.12.4",
-    "@supabase/supabase-js": "^2.112.0",
-    "next": "^15",
-    "react": "19.2.8",
-    "react-dom": "19.2.8"
-  },
-  "devDependencies": {
-    "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "^15",
-    "tailwindcss": "^4",
-    "typescript": "^5"
+    "@electric-sql/pglite": "0.6.3",
+    "@openzeppelin/contracts": "5.6.1",
+    "@privy-io/react-auth": "3.53.1",
+    "@supabase/supabase-js": "2.120.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "jose": "6.3.1",
+    "lucide-react": "1.91.0",
+    "next": "16.5.1",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "sharp": "0.35.6",
+    "solc": "0.8.35",
+    "typescript": "7.0.2",
+    "viem": "2.58.13",
+    "zod": "4.6.7"
   }
 }

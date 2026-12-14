@@ -1,0 +1,62 @@
+import 'server-only';
+import { emptyActivity,type Activity,type Notice } from '@/lib/activity';
+import { eventHref } from '@/lib/catalog';
+import { canFulfillCollectibles,memberCollectibles } from './collectibles';
+import { memberOrders } from './member-orders';
+import { readMemberSettings } from './member-settings';
+import { getProfile } from './profiles';
+import { storefrontCatalog } from './storefront-catalog';
+
+export async function memberActivity(did:string):Promise<Activity> {
+  const {preferences,readThrough,deactivated} = await readMemberSettings(did);
+  if (deactivated) return {...emptyActivity,preferences,deactivated};
+  const [orders,offers,canFulfill,eventCatalog,profile] = await Promise.all([
+    memberOrders(did),memberCollectibles(did),canFulfillCollectibles(did),
+    preferences.eventNews ? storefrontCatalog() : Promise.resolve(null),
+    preferences.eventNews && (preferences.localEventsOnly || preferences.interestsOnly)
+      ? getProfile(did,{includeAvatar:false}) : Promise.resolve(null),
+  ]);
+  const notices = new Map<string,Notice>();
+  const now = Date.now();
+  const since = now - 60 * 86400000;
+  function add(notice:Omit<Notice,'unread'>) {
+    const timestamp = Date.parse(notice.date);
+    if (!Number.isFinite(timestamp) || timestamp < since || timestamp > now) return;
+    notices.set(notice.id,{...notice,unread:!readThrough || timestamp > Date.parse(readThrough)});
+  }
+
+  for (const item of eventCatalog?.events ?? []) {
+    if (!item.published_at) continue;
+    if (preferences.localEventsOnly && item.city.trim().toLowerCase() !== profile?.city.trim().toLowerCase()) continue;
+    if (preferences.interestsOnly && !profile?.interests.includes(item.category)) continue;
+    add({id:'event:'+item.id,kind:'event',title:'New event',detail:item.title,date:item.published_at,href:eventHref(item.slug)});
+  }
+
+  for (const order of orders) {
+    const event = order.ticket_types?.events;
+    const eventTitle = event?.title ?? 'Your Outsyd event';
+    const href = '/tickets?ticket='+order.id;
+    if (preferences.payments && order.paid_at && order.method !== 'grant') {
+      const title = order.status === 'payment_review' ? 'Payment under review' : 'Payment confirmed';
+      add({id:'payment:'+(order.payment_order_id ?? order.id),kind:'payment',title,detail:eventTitle,date:order.paid_at,href});
+    }
+    if (preferences.tickets && order.received_transfer) {
+      const {id,message,confirmed_at} = order.received_transfer;
+      add({id:'transfer:'+id,kind:'ticket',title:'Ticket received',detail:message ? eventTitle+' · '+message : eventTitle,date:confirmed_at,href});
+    } else if (preferences.tickets && order.tickets?.minted_at) {
+      add({id:'ticket:'+order.id,kind:'ticket',title:'Your ticket is ready',detail:eventTitle,date:order.tickets.minted_at,href});
+    }
+    if (preferences.eventEnded && order.status === 'paid' && event?.ends_at) {
+      add({id:'ended:'+event.title+':'+event.starts_at,kind:'ended',title:'Event ended',detail:event.title,date:event.ends_at,href:'/tickets?tab=history'});
+    }
+  }
+  if (preferences.collectibles) for (const offer of offers) {
+    add({id:'collectible:'+offer.id,kind:'collectible',title:offer.status === 'pending' ? 'Collectible offer' : 'Collectible response',
+      detail:offer.item_name+' · '+offer.event_title,date:offer.offered_at,href:'/tickets?tab=collectibles#offer-'+offer.id});
+  }
+
+  const notifications = [...notices.values()].sort((a,b) => Date.parse(b.date) - Date.parse(a.date)).slice(0,100);
+  return {preferences,deactivated,offers,canFulfill,notifications,
+    unread:notifications.filter((notice) => notice.unread).length,
+    pending:offers.filter((offer) => offer.status === 'pending').length};
+}

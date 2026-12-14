@@ -1,0 +1,9 @@
+project_id = "outsyd"
+[api]
+enabled = true
+port = 54321
+[db]
+port = 54322
+major_version = 17
+[db.seed]
+enabled = false

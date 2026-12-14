@@ -1,0 +1,40 @@
+import type { Metadata, Viewport } from 'next';
+import localFont from 'next/font/local';
+import { AccountProvider } from './account';
+import { AppAccess } from './app-access';
+import { ActivityProvider } from './activity';
+import { DesktopSupportFooter } from './support-links';
+import './style.css';
+import './storefront.css';
+
+const clashDisplay = localFont({
+  src: './fonts/ClashDisplay-Variable.woff2',
+  variable: '--font-clash-display',
+  weight: '200 700',
+  display: 'swap',
+  adjustFontFallback: false,
+});
+
+const generalSans = localFont({
+  src: './fonts/GeneralSans-Variable.woff2',
+  variable: '--font-general-sans',
+  weight: '200 700',
+  display: 'swap',
+  adjustFontFallback: false,
+});
+
+export const metadata: Metadata = {
+  title: 'Outsyd | Go outside. Have fun.',
+  description: 'Discover music, nightlife and culture. Find events and get tickets with Outsyd.',
+};
+
+export const viewport: Viewport = { viewportFit: 'cover' };
+
+const initializeTheme = "(()=>{let t;try{t=localStorage.getItem('outsyd:theme')}catch{}document.documentElement.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'})()";
+
+export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return <html lang="en" className={`${clashDisplay.variable} ${generalSans.variable}`} suppressHydrationWarning>
+    <head><script dangerouslySetInnerHTML={{__html:initializeTheme}}/></head>
+    <body><AccountProvider appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID?.trim()}><ActivityProvider><AppAccess>{children}</AppAccess><DesktopSupportFooter/></ActivityProvider></AccountProvider></body>
+  </html>;
+}

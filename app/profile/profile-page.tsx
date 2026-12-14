@@ -1,0 +1,202 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { useCreateWallet, useLinkAccount, usePrivy } from '@privy-io/react-auth';
+import { Camera, ChevronDown, ChevronRight, Mail, Pencil, Settings, Wallet } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { type Profile } from '@/lib/profile';
+import { useAccount } from '../account';
+import { Avatar } from '../avatar';
+import { PageAccess } from '../page-access';
+import { WorkspacePage } from '../workspace-page';
+import { ProfileSupportLinks } from '../support-links';
+import { ProfileDetailsForm } from './profile-details-form';
+import { OutsydIcon } from '../outsyd-icon';
+import { PageSkeleton } from '../page-skeleton';
+import type { ProBilling } from '@/lib/pro-plans';
+
+export function ProfilePage() {
+  return <WorkspacePage page="profile" title="Profile">
+    <PageAccess page="profile"><SignedProfile/></PageAccess>
+  </WorkspacePage>;
+}
+
+function maskedEmail(email: string) {
+  const [name,domain] = email.split('@');
+  return domain ? name.slice(0,1) + '•••@' + domain : 'Verified email';
+}
+
+const genderLabels = {
+  '':'', male:'Male', female:'Female', nonbinary:'Non-binary', 'prefer-not-to-say':'Prefer not to say',
+};
+const birthDateFormat = new Intl.DateTimeFormat('en-GB',{
+  day:'numeric', month:'long', year:'numeric', timeZone:'UTC',
+});
+
+function PersonalDetails({profile}: {profile:Profile}) {
+  const fields = [
+    ['Full name',profile.fullName],
+    ['Username',profile.username ? '@'+profile.username : ''],
+    ['Phone number',profile.phone],
+    ['City',profile.city],
+    ['Address',profile.address],
+    ['Date of birth',profile.dateOfBirth ? birthDateFormat.format(new Date(profile.dateOfBirth)) : ''],
+    ['Gender',genderLabels[profile.gender]],
+    ['Event interests',profile.interests.join(', ')],
+  ];
+  return <dl className="profile-detail-list">
+    {fields.filter(([,value]) => value).map(([label,value]) =>
+      <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+  </dl>;
+}
+
+function OutsydProRow() {
+  const {api,accountId} = useAccount();
+  const [status,setStatus] = useState<{accountId:typeof accountId;active:boolean}>();
+  useEffect(()=>{
+    const controller = new AbortController();
+    function load() {
+      api<ProBilling>('/api/pro-billing',{signal:controller.signal}).then(({access})=>{
+        if (!controller.signal.aborted) setStatus({accountId,active:Boolean(access)});
+      }).catch(()=>{
+        if (!controller.signal.aborted) setStatus({accountId,active:false});
+      });
+    }
+    load();
+    window.addEventListener('focus',load);
+    return ()=>{controller.abort();window.removeEventListener('focus',load);};
+  },[accountId,api]);
+  return <Link className="settings-row" href="/promoters"><span><OutsydIcon size={19}/> Outsyd Pro</span>
+    <span>{status?.accountId===accountId && status?.active && <strong className="pro-active">Active</strong>}
+      <ChevronRight size={17} aria-hidden="true"/></span>
+  </Link>;
+}
+
+function SignedProfile() {
+  const {user,logout} = usePrivy();
+  const {profile,profileLoading,profileError,api,updateProfile,retryProfile} = useAccount();
+  const router = useRouter();
+  const {createWallet} = useCreateWallet();
+  const [expanded,setExpanded] = useState(false);
+  const [editing,setEditing] = useState(false);
+  const summary = useRef<HTMLElement>(null);
+  const personalContent = useRef<HTMLDivElement>(null);
+  const [status,setStatus] = useState('');
+  const [error,setError] = useState('');
+  const [busy,setBusy] = useState('');
+  const {linkEmail,linkWallet} = useLinkAccount({
+    onSuccess: () => { setStatus('Sign-in method linked.'); setError(''); setBusy(''); },
+    onError: (code) => {
+      setBusy('');
+      if (code === 'exited_link_flow') return;
+      setError(code === 'linked_to_another_user'
+        ? 'That sign-in method already belongs to another Outsyd account.'
+        : 'We couldn’t link that sign-in method. Try again.');
+    },
+  });
+
+  const linked = user?.linkedAccounts.flatMap((item) =>
+    item.type === 'wallet' && item.chainType === 'ethereum' ? [item.address] : []) ?? [];
+  const email = user?.email?.address;
+
+  async function perform(label: string, work: () => Promise<void>) {
+    setBusy(label);
+    setError('');
+    setStatus('');
+    try { await work(); } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Try again shortly.');
+    } finally { setBusy(''); }
+  }
+
+  async function save(value: Profile) {
+    await perform('save',async () => {
+      const {profile:updated} = await api<{profile:Profile}>('/api/profile',{
+        method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(value),
+      });
+      updateProfile(updated);
+      finishEditing();
+      setStatus('Profile saved.');
+    });
+  }
+
+  function finishEditing() {
+    setEditing(false);
+    summary.current?.focus();
+  }
+
+  function changePhoto(file: File | null) {
+    void perform('photo',async () => {
+      if (file && file.size > 3*1024*1024) throw new Error('Choose an image smaller than 3 MB.');
+      const result = await api<{profile:Profile}>('/api/profile', file ? {method:'POST',body:file} : {method:'DELETE'});
+      updateProfile(result.profile);
+      setStatus(file ? 'Profile photo updated.' : 'Default profile photo restored.');
+    });
+  }
+
+  if (profileError) return <div className="profile-panel stack"><p role="alert">{profileError}</p>
+    <button className="button secondary" type="button" onClick={retryProfile}>Try again</button></div>;
+  if (profileLoading || !profile) return <PageSkeleton variant="profile"/>;
+
+  return <div className="profile-columns">
+    <section className="profile-panel stack" aria-labelledby="profile-details">
+      <div className="profile-photo">
+        <Avatar profile={profile} size={82}/>
+        <div>
+          <h2 id="profile-details">{profile.fullName.trim().split(/\s+/,1)[0]}</h2>
+          {profile.username && <p className="profile-username">@{profile.username}</p>}
+          <div className="photo-actions">
+            <label className="plain photo-upload"><Camera size={17} aria-hidden="true"/> Change photo
+              <input type="file" aria-label="Upload profile photo" accept="image/jpeg,image/png,image/webp"
+                disabled={Boolean(busy)} onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = '';
+                  if (file) changePhoto(file);
+                }}/>
+            </label>
+            {profile.avatar && <button type="button" className="plain" disabled={Boolean(busy)} onClick={() => changePhoto(null)}>Remove photo</button>}
+          </div>
+        </div>
+      </div>
+      <details className="profile-personal" onToggle={(event) => setExpanded(event.currentTarget.open)}>
+        <summary ref={summary}>Personal information <ChevronDown size={18} aria-hidden="true"/></summary>
+        <div className="profile-personal-content" ref={personalContent}>
+          {editing ? <ProfileDetailsForm initial={profile} busy={busy === 'save'} onSave={save}
+            submitLabel="Save profile" cancel={() => { finishEditing(); setError(''); }}/>
+            : expanded && <>
+              <PersonalDetails profile={profile}/>
+              <button className="button secondary profile-edit" type="button" onClick={() => {
+                setEditing(true); setStatus(''); setError('');
+                requestAnimationFrame(() => personalContent.current?.querySelector('input')?.focus());
+              }}><Pencil size={17} aria-hidden="true"/> Edit details</button>
+            </>}
+        </div>
+      </details>
+      {busy === 'photo' && <p role="status">Updating photo…</p>}
+      {error && <p role="alert" className="danger">{error}</p>}
+      {status && <p role="status" className="muted">{status}</p>}
+    </section>
+    <aside className="profile-panel account-links stack" aria-labelledby="linked-heading">
+      <h2 id="linked-heading">Linked accounts</h2>
+      <div className="account-method"><Mail size={19} aria-hidden="true"/><div><strong>Email</strong>
+        <p>{email ? maskedEmail(email) : 'No verified email'}</p></div></div>
+      {!email && <button type="button" className="button secondary" disabled={Boolean(busy)} onClick={() => {
+        setBusy('link'); setError(''); setStatus(''); linkEmail();
+      }}>Add email</button>}
+      <div className="account-method"><Wallet size={19} aria-hidden="true"/><div><strong>Ethereum wallets</strong>
+        {linked.length ? linked.map((address) => <p key={address}>{address.slice(0,6)}…{address.slice(-4)}</p>) : <p>No linked wallets</p>}
+      </div></div>
+      <button type="button" className="button secondary" disabled={Boolean(busy)} onClick={() => {
+        setBusy('link'); setError(''); setStatus(''); linkWallet({walletChainType:'ethereum-only'});
+      }}>Link a crypto wallet</button>
+      {!linked.length && <button type="button" className="button secondary" disabled={Boolean(busy)} onClick={() =>
+        void perform('wallet',async () => { await createWallet({createAdditional:false}); setStatus('Ticket wallet set up.'); })}>
+        {busy === 'wallet' ? 'Setting up…' : 'Set up ticket wallet'}</button>}
+      <Link className="settings-row" href="/settings"><span><Settings size={18} aria-hidden="true"/> Settings</span><ChevronRight size={17} aria-hidden="true"/></Link>
+      <OutsydProRow/>
+      <ProfileSupportLinks/>
+      <button type="button" className="plain danger-action" disabled={Boolean(busy)} onClick={() =>
+        void perform('logout',async () => { await logout(); router.replace('/'); })}>Sign out</button>
+    </aside>
+  </div>;
+}

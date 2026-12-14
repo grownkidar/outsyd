@@ -1,0 +1,22 @@
+import { createPublicClient, createWalletClient, http, isAddress } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { mainnet, sepolia } from 'viem/chains';
+import { compileTicket } from './compile.mjs';
+
+const id = process.env.NEXT_PUBLIC_CHAIN_ID ?? '11155111';
+const chain = { 1: mainnet, 11155111: sepolia }[id];
+const { ETH_RPC_URL, DEPLOYER_PRIVATE_KEY, NFT_ADMIN_ADDRESS, NFT_MINTER_ADDRESS } = process.env;
+if (!chain || !ETH_RPC_URL || !DEPLOYER_PRIVATE_KEY || !isAddress(NFT_ADMIN_ADDRESS ?? '') || !isAddress(NFT_MINTER_ADDRESS ?? '')) {
+  throw new Error('Set the chain, RPC URL, deployer key, admin address and minter address before deployment.');
+}
+const account = privateKeyToAccount(DEPLOYER_PRIVATE_KEY);
+const transport = http(ETH_RPC_URL);
+const rpc = createPublicClient({ chain, transport });
+if (await rpc.getChainId() !== chain.id) throw new Error('RPC chain ID does not match deployment settings.');
+const wallet = createWalletClient({ chain, account, transport });
+const { abi, evm } = compileTicket();
+const hash = await wallet.deployContract({ abi, bytecode: '0x' + evm.bytecode.object, args: [NFT_ADMIN_ADDRESS, NFT_MINTER_ADDRESS] });
+console.log('Deployment transaction', hash);
+const result = await rpc.waitForTransactionReceipt({ hash, confirmations: 2 });
+if (result.status !== 'success' || !result.contractAddress) throw new Error('Contract deployment failed.');
+console.log('NFT_CONTRACT_ADDRESS=' + result.contractAddress);

@@ -1,0 +1,140 @@
+import 'server-only';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createPublicClient, getAddress, http, isAddress, toHex, type Hash } from 'viem';
+import { mainnet, sepolia } from 'viem/chains';
+import { db, RequestError, required, type Order } from './db';
+
+export const configuredChain = () => {
+  const id = process.env.NEXT_PUBLIC_CHAIN_ID ?? '11155111';
+  if (id === '1') return mainnet;
+  if (id === '11155111') return sepolia;
+  throw new Error('Unsupported Ethereum chain.');
+};
+
+export const chainClient = () => createPublicClient({
+  chain: configuredChain(), transport: http(required('ETH_RPC_URL'), { timeout: 8000, retryCount: 0 }),
+});
+
+export function configuredAddress(name: string) {
+  const value = required(name);
+  if (!isAddress(value)) throw new Error('Invalid Ethereum address: ' + name);
+  return getAddress(value);
+}
+
+export function confirmations() {
+  const value = Number(process.env.ETH_CONFIRMATIONS ?? 3);
+  if (!Number.isInteger(value) || value < 2 || value > 128) throw new Error('Invalid confirmation count.');
+  return BigInt(value);
+}
+
+export const orderData = (id: string) => ('0x4f555453' + id.replaceAll('-', '')) as Hash;
+const providerRef = (id: string) => 'outsyd-' + id;
+
+export async function requestPaystack<T>(path:string,body?:object):Promise<T> {
+  const res = await fetch('https://api.paystack.co/' + path, {
+    method: body ? 'POST' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(9000),
+    headers: { Authorization: 'Bearer ' + required('PAYSTACK_SECRET_KEY'), 'Content-Type': 'application/json' },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const result = await res.json() as { status: boolean; data: T };
+  if (!res.ok || !result.status) throw new Error('Paystack ' + path.split('/')[0] + ' failed (' + res.status + ').');
+  return result.data;
+}
+
+const paystack = <T,>(path:string,body?:object)=>requestPaystack<T>('transaction/'+path,body);
+
+export async function checkoutUrl(order: Order, email: string) {
+  if (order.checkout_url) return order.checkout_url;
+  const callback = new URL('/', required('APP_URL'));
+  const data = await paystack<{ authorization_url: string }>('initialize', {
+    amount: order.price_kobo, currency: 'NGN', channels: [order.method], email,
+    reference: providerRef(order.id), callback_url: callback.href,
+  });
+  const url = new URL(data.authorization_url);
+  if (url.protocol !== 'https:' || url.hostname !== 'checkout.paystack.com') throw new Error('Unexpected Paystack checkout URL.');
+  const { error } = await db().from('orders').update({ checkout_url: url.href }).eq('id', order.id);
+  if (error) throw error;
+  return url.href;
+}
+
+export async function startOrResume(order: Order, email?: string) {
+  if (order.status !== 'pending' || Date.parse(order.expires_at) <= Date.now()) {
+    throw new RequestError('This reservation has ended. Check My tickets for its payment status.', 409);
+  }
+  if (order.method === 'eth') {
+    return {
+      id: order.id, chainId: order.chain_id, recipient: order.treasury_address, data: orderData(order.id),
+      value: toHex(BigInt(order.eth_wei!)), hash: order.submitted_hash,
+    };
+  }
+  if (order.checkout_url) return { id: order.id, url: order.checkout_url };
+  if (!email) throw new RequestError('Enter an email for the payment receipt.', 400);
+  return { id: order.id, url: await checkoutUrl(order,email) };
+}
+
+async function settle(order: Order, ref: string, paidAt: Date) {
+  if (!Number.isFinite(paidAt.getTime())) throw new Error('Payment verification returned an invalid timestamp.');
+  if (configuredChain().id !== order.chain_id) throw new Error('Order network does not match issuer settings.');
+  const token = BigInt('0x' + order.id.replaceAll('-', '')).toString();
+  const { data, error } = await db().rpc('settle_outsyd_order', {
+    p_id: order.id, p_ref: ref, p_paid_at: paidAt.toISOString(),
+    p_contract: configuredAddress('NFT_CONTRACT_ADDRESS').toLowerCase(), p_token: token,
+  });
+  if (error) throw error;
+  return data as string;
+}
+
+export async function verifyPayment(order: Order) {
+  if (order.status !== 'pending') return order.status;
+  if (order.method !== 'eth') {
+    const reference = providerRef(order.id);
+    const data = await paystack<{ status:string; amount:number; currency:string; reference:string; channel:string; paid_at:string }>(
+      'verify/' + encodeURIComponent(reference),
+    );
+    if (data.status !== 'success') return 'pending';
+    if (data.amount !== order.price_kobo || data.currency !== 'NGN' || data.reference !== reference || order.method !== data.channel) {
+      throw new Error('Paystack payment does not match the order.');
+    }
+    return settle(order, 'paystack:' + reference, new Date(data.paid_at));
+  }
+
+  if (!order.submitted_hash) return 'pending';
+  const client = chainClient();
+  if (await client.getChainId() !== order.chain_id) throw new Error('ETH checkout network does not match.');
+  const hash = order.submitted_hash as Hash;
+  const [tx, receipt] = await Promise.all([
+    client.getTransaction({ hash }).catch((error: Error) => {
+      if (error.name !== 'TransactionNotFoundError') throw error;
+      return null;
+    }),
+    client.getTransactionReceipt({ hash }).catch((error: Error) => {
+      if (error.name !== 'TransactionReceiptNotFoundError') throw error;
+      return null;
+    }),
+  ]);
+  if (!tx) return 'pending';
+  if (tx.to?.toLowerCase() !== order.treasury_address || tx.from.toLowerCase() !== order.wallet_address ||
+      tx.value !== BigInt(order.eth_wei!) || tx.input.toLowerCase() !== orderData(order.id)) {
+    throw new RequestError('This transaction does not match the checkout.', 400);
+  }
+  if (!receipt) return 'pending';
+  if (receipt.status !== 'success') throw new RequestError('The wallet transaction failed. Start a new payment.', 409);
+  if ((await client.getBlockNumber()) - receipt.blockNumber + 1n < await confirmations()) return 'pending';
+  const block = await client.getBlock({ blockHash: receipt.blockHash });
+  return settle(order, 'eth:' + order.chain_id + ':' + hash, new Date(Number(block.timestamp) * 1000));
+}
+
+function validHmac(value: string, message: string, key: string) {
+  return /^[0-9a-f]{128}$/.test(value) && timingSafeEqual(
+    Buffer.from(value, 'hex'), createHmac('sha512', key).update(message).digest(),
+  );
+}
+
+export function validPaystackWebhook(headers: Headers, raw: string) {
+  const secret = process.env.PAYSTACK_WEBHOOK_SECRET;
+  if (!secret) return validHmac(headers.get('x-paystack-signature') ?? '', raw, required('PAYSTACK_SECRET_KEY'));
+  const parts = (headers.get('paystack-signature') ?? '').split(',').map((part) => part.trim());
+  const timestamp = parts.find((part) => part.startsWith('t='))?.slice(2);
+  return Boolean(timestamp && /^\d+$/.test(timestamp) && Math.abs(Date.now()/1000 - Number(timestamp)) <= 300 &&
+    parts.some((part) => part.startsWith('v1=') && validHmac(part.split(':')[1] ?? '', timestamp + '.' + raw, secret)));
+}
