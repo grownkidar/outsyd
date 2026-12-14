@@ -8,6 +8,10 @@ export const metadata:Metadata = {title:'Promoter management | Outsyd',robots:{i
 
 export default function Page() {
   return <WorkspacePage page="profile" title="Promoter management" backHref="/promoters" backLabel="Outsyd Pro">
-    <PageAccess page="promoters" returnPath="/admin/promoters"><Link href="/admin/featured-events" className="plain">Manage Featured Events</Link><OrganizerReview/></PageAccess>
+    <PageAccess page="promoters" returnPath="/admin/promoters">
+      <div className="stack"><Link href="/admin/featured-events" className="plain">Manage Featured Events</Link>
+        <Link href="/admin/ticket-monitor" className="plain">Ticket activity</Link></div>
+      <OrganizerReview/>
+    </PageAccess>
   </WorkspacePage>;
 }

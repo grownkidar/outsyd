@@ -2,6 +2,7 @@ import 'server-only';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createPublicClient, getAddress, http, isAddress, toHex, type Hash } from 'viem';
 import { ticketChain } from '@/lib/ticket-chains';
+import { requireTicketRpcUrl } from './ticket-rpc';
 import { db, RequestError, required, type Order } from './db';
 
 export const configuredChain = () => {
@@ -11,7 +12,7 @@ export const configuredChain = () => {
 };
 
 export const chainClient = () => createPublicClient({
-  chain: configuredChain(), transport: http(required('ETH_RPC_URL'), { timeout: 8000, retryCount: 0 }),
+  chain: configuredChain(), transport: http(requireTicketRpcUrl(), { timeout: 8000, retryCount: 0 }),
 });
 
 export function configuredAddress(name: string) {

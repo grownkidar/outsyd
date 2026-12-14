@@ -6,6 +6,7 @@ export type TicketOrder = {
   quantity?: number;
   transfer_pending?: boolean;
   received_transfer?: {id:string;message:string|null;confirmed_at:string};
+  sent_transfer?: {ticket_id:string;confirmed_at:string;tx_hash:string|null};
   method: 'card' | 'bank_transfer' | 'eth' | 'test' | 'grant';
   status: 'pending' | 'paid' | 'payment_review';
   expires_at: string;
@@ -18,7 +19,7 @@ export type TicketOrder = {
 
 export function ticketMatches(order: TicketOrder, tab: TicketTab, now = Date.now()) {
   if (tab === 'history') return true;
-  if (tab === 'collectibles') return false;
+  if (tab === 'collectibles' || order.sent_transfer) return false;
   const event = order.ticket_types?.events;
   const inHistory = order.status === 'payment_review'
     || (order.status === 'pending' && Date.parse(order.expires_at) <= now)
@@ -27,6 +28,7 @@ export function ticketMatches(order: TicketOrder, tab: TicketTab, now = Date.now
 }
 
 export function ticketStatus(order: TicketOrder) {
+  if (order.sent_transfer) return 'Transferred';
   if (order.transfer_pending) return 'Transfer pending';
   if (order.tickets?.minted_at) return 'Owned';
   if (order.status === 'payment_review') return 'Payment under review';

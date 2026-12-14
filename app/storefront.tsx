@@ -30,7 +30,7 @@ function homeLocation(chosen:string,profileCity:string,cities:string[]) {
     || (cities.includes('Lagos') ? 'Lagos' : cities[0]) || 'Lagos';
 }
 
-export function Storefront({catalog,promptForProfile}:{catalog:Promise<Catalog>;promptForProfile:boolean}) {
+export function Storefront({catalog,promptForProfile,initialMemberLayout}:{catalog:Promise<Catalog>;promptForProfile:boolean;initialMemberLayout:boolean}) {
   const [accountPrompt,setAccountPrompt] = useState<'sign-in'|'sign-up'|'promoters'|'profile'|'discover'|null>(promptForProfile ? 'profile' : null);
   const [homeSearch,setHomeSearch] = useState('');
   const [chosenCity,setChosenCity] = useState('');
@@ -45,7 +45,8 @@ export function Storefront({catalog,promptForProfile}:{catalog:Promise<Catalog>;
   const mobile = useMobileLayout();
   const isHome = tab==='home';
   const restoringAccount = !ready || (signedIn && profileLoading) || (mobile && !signedIn);
-  const signedInLayout = signedIn || restoringAccount;
+  const desktopMemberLayout = signedIn || (!ready && initialMemberLayout);
+  const mobileMemberLayout = signedIn || restoringAccount;
   const loading = info?.source!==catalog || (isHome && restoringAccount);
   const cities = info?.cities ?? [];
   const homeCity = homeLocation(chosenCity,profile?.city.trim() ?? '',cities);
@@ -82,7 +83,7 @@ export function Storefront({catalog,promptForProfile}:{catalog:Promise<Catalog>;
 
   return <>
     <a className="skip" href="#main-content">Skip to content</a>
-    {isHome && <header className="desktop-top storefront-header" data-signed-in={signedInLayout}><div className="storefront-header-inner">
+    {isHome && <header className="desktop-top storefront-header" data-signed-in={desktopMemberLayout}><div className="storefront-header-inner">
       <Link href="/" className="storefront-wordmark" aria-label="Outsyd home" onClick={openHome}>
         <img src="/assets/outsyd-mark-dark.svg" alt="" width="142" height="36"/>
       </Link>
@@ -90,7 +91,7 @@ export function Storefront({catalog,promptForProfile}:{catalog:Promise<Catalog>;
         <button aria-label="Search events"><Search size={19} aria-hidden="true"/></button>
         <input type="search" value={homeSearch} maxLength={100} onChange={event=>setHomeSearch(event.target.value)} placeholder="Search events" aria-label="Search events"/>
       </form>
-      {signedInLayout ? <div className="storefront-tools" aria-label="Location and notifications" inert={restoringAccount}>
+      {desktopMemberLayout ? <div className="storefront-tools" aria-label="Location and notifications" inert={restoringAccount}>
         <CityPicker city={homeCity} options={cityOptions} change={setChosenCity} loading={restoringAccount && !profile}/>
         <NotificationBell/>
       </div> : <>
@@ -111,7 +112,7 @@ export function Storefront({catalog,promptForProfile}:{catalog:Promise<Catalog>;
     </div></header>}
     {isHome && <header className="mobile-top">
       <div className="wrap mobile-top-inner">
-        {signedInLayout ? <>
+        {mobileMemberLayout ? <>
           <div className="mobile-welcome" inert={restoringAccount}>
             <Link href="/profile" aria-label="Open your profile"><Avatar profile={profile} size={44}/></Link>
             {restoringAccount && !profile ? <span className="home-welcome-placeholder skeleton-fill" aria-hidden="true"/>
@@ -127,10 +128,10 @@ export function Storefront({catalog,promptForProfile}:{catalog:Promise<Catalog>;
       </div>
     </header>}
 
-    <div className="desktop-shell wrap storefront-shell" data-view={tab} data-signed-in={signedInLayout}>
-      {(!isHome || signedInLayout) && <DesktopRail current={tab} browse={browse} pending={!ready}/>}
+    <div className="desktop-shell wrap storefront-shell" data-view={tab} data-signed-in={desktopMemberLayout}>
+      {(!isHome || desktopMemberLayout) && <DesktopRail current={tab} browse={browse} pending={!ready}/>}
       <main id="main-content" data-mobile-page={tab} tabIndex={-1} aria-busy={loading}>
-        {isHome ? loading && <HomeCatalogSkeleton signedIn={signedInLayout}/>
+        {isHome ? loading && <HomeCatalogSkeleton signedIn={desktopMemberLayout}/>
           : <section id="discover" className="discover" aria-labelledby="events-heading">
             <div className="discover-heading">
               <div><h1 id="events-heading">{collectionTitle ?? 'Discover'}</h1>

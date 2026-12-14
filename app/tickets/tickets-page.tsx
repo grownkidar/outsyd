@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Check, Clock, QrCode, Ticket, Wallet } from 'lucide-react';
 import { eventDate } from '@/lib/catalog';
-import { ticketExplorer } from '@/lib/ticket-chains';
+import { ticketChain,ticketExplorer } from '@/lib/ticket-chains';
 import { ticketMatches, ticketStatus, type TicketOrder, type TicketTab } from '@/lib/ticket-view';
 import { useAccount } from '../account';
 import { useActivity } from '../activity';
@@ -135,13 +135,14 @@ function TicketCollection({tab,selectedTicket,reference,transfer,available,live}
         {label}{key === 'collectibles' && pending > 0 && <span className="pending-count" aria-hidden="true">{pending}</span>}
       </Link>)}
     </nav>}
+    {!selectedTicket && tab === 'tickets' && live && <Link href="/tickets/wallet" className="plain">View tickets in your Base wallet</Link>}
     {showCollectibles ? <Collectibles/> : !available ? <p className="notice">Ticket issuance is unavailable in this preview.</p> : <>
     {error && <div className="notice stack"><p role="alert">{error}</p>
       <button type="button" className="button secondary" onClick={() => setReload((count) => count + 1)}>Try again</button></div>}
     {notice && <p className="notice" role="status">{notice}</p>}
     {!orders && !error && <PageSkeleton variant={selectedTicket ? 'ticket-detail' : 'tickets'}/>}
     {orders && selectedTicket && (active
-      ? transfer ? <TransferTicket key={active.id} order={active} onSubmitted={()=>{
+      ? transfer && !active.sent_transfer ? <TransferTicket key={active.id} order={active} onSubmitted={()=>{
           setNotice('Transfer submitted. It will complete after blockchain confirmation.');
           refresh();
           router.replace(ticketHref(tab),{scroll:false});
@@ -183,13 +184,13 @@ function TicketCountdown({startsAt,now}:{startsAt:string;now:number}) {
 }
 
 function transferOpen(order:TicketOrder,now:number) {
-  return Boolean(order.tickets?.minted_at && !order.transfer_pending && order.ticket_types?.events
+  return Boolean(order.tickets?.minted_at && !order.transfer_pending && !order.sent_transfer && order.ticket_types?.events
     && Date.parse(order.ticket_types.events.starts_at) > now);
 }
 
 function TicketCard({order,tab,now}: {order:TicketOrder;tab:TicketTab;now:number}) {
   const event = order.ticket_types?.events;
-  const owned = Boolean(order.tickets?.minted_at);
+  const owned = Boolean(order.tickets?.minted_at && !order.sent_transfer);
   return <div className="ticket-list-entry"><Link className="ticket-list-card" data-owned={owned} href={ticketHref(tab,order.id)}>
     <span className="ticket-thumbnail">
       {event?.image_url ? <img src={event.image_url} alt="" loading="lazy"/> : <Ticket size={28} aria-hidden="true"/>}
@@ -212,7 +213,9 @@ function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrde
   const event = order.ticket_types?.events;
   const nft = order.tickets;
   const explorer = nft && ticketExplorer(nft.chain_id,nft.contract_address,nft.token_id);
-  const owned = Boolean(nft?.minted_at && !order.transfer_pending);
+  const sent = order.sent_transfer;
+  const owned = Boolean(nft?.minted_at && !order.transfer_pending && !sent);
+  const explorerBase = nft && ticketChain(nft.chain_id)?.blockExplorers.default.url;
   const expired = Date.parse(order.expires_at) <= Date.now();
   const [code,setCode] = useState('');
   const [entry,setEntry] = useState<{code:string;expiresAt:number}|null>(null);
@@ -261,7 +264,8 @@ function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrde
             <div><dt>Date and time</dt><dd>{eventDate(event.starts_at,true)} WAT</dd></div>
             <div><dt>Venue</dt><dd>{event.venue}, {event.city}</dd></div>
           </>}
-          <div><dt>Ticket reference</dt><dd className="ticket-reference">outsyd-{order.id}</dd></div>
+          <div><dt>Ticket reference</dt><dd className="ticket-reference">outsyd-{sent?.ticket_id ?? order.id}</dd></div>
+          {sent && <div><dt>Transferred on</dt><dd>{eventDate(sent.confirmed_at,true)} WAT</dd></div>}
         </dl>
         {code && owned && <div className="ticket-code"><img src={code} width="196" height="196" alt="QR code for this ticket"/>
           <p>{entry ? 'Entry code expires in two minutes' : 'Ticket code'}</p>
@@ -272,7 +276,7 @@ function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrde
     </article>
     <div className="ticket-owner">
       <Wallet size={22} aria-hidden="true"/>
-      <div><span>{owned ? 'Owned by' : 'Ticket wallet'}</span><strong>{order.wallet_address}</strong></div>
+      <div><span>{sent ? 'Transferred to' : owned ? 'Owned by' : 'Ticket wallet'}</span><strong>{order.wallet_address}</strong></div>
       {owned && <Check size={21} aria-hidden="true"/>}
     </div>
     <p className={owned ? 'ticket-owned' : 'muted'}>{owned
@@ -286,6 +290,8 @@ function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrde
     </div>}
     {owned && <button className="plain ticket-explorer" type="button" onClick={copyReference}>Copy ticket reference</button>}
     {order.received_transfer?.message && <p className="notice">{order.received_transfer.message}</p>}
+    {sent?.tx_hash && explorerBase && <a className="plain ticket-explorer" href={`${explorerBase}/tx/${sent.tx_hash}`}
+      target="_blank" rel="noreferrer">View transfer transaction <ArrowUpRight size={16} aria-hidden="true"/></a>}
     {copyStatus && <p role="status" className="muted">{copyStatus}</p>}
     {qrError && <p role="alert" className="danger">{qrError}</p>}
     {nft?.minted_at && (nft.chain_id === 31337

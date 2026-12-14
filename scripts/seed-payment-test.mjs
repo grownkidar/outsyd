@@ -13,7 +13,9 @@ async function result(query) {
 }
 
 async function seed() {
+  const capOnly = process.argv.includes('--cap');
   const promoter = process.env.OUTSYD_TEST_PROMOTER_DID?.trim();
+  if (capOnly && !promoter) throw new Error('Assign OUTSYD_TEST_PROMOTER_DID before creating the cap campaign.');
   if (promoter && !/^did:privy:[a-zA-Z0-9_-]+$/.test(promoter)) throw new Error('Use the promoter account’s Privy user ID.');
   const ethPrice = process.env.OUTSYD_TEST_ETH_WEI?.trim() || null;
   if (ethPrice && !/^[1-9][0-9]{0,29}$/.test(ethPrice)) throw new Error('Set OUTSYD_TEST_ETH_WEI to a positive whole amount in wei.');
@@ -23,22 +25,24 @@ async function seed() {
   const db = createClient(required('SUPABASE_URL'),required('SUPABASE_SECRET_KEY'),{
     auth:{persistSession:false,autoRefreshToken:false},
   });
-  const slug = 'outsyd-card-payment-test';
+  const slug = capOnly ? 'outsyd-cap-checkout-test' : 'outsyd-card-payment-test';
   if (promoter) {
     const profile = await result(db.from('profiles').select('privy_did').eq('privy_did',promoter).maybeSingle());
     if (!profile) throw new Error('The promoter must finish profile setup in this Outsyd environment first.');
   }
 
   const description = 'Try a ₦50 debit-card checkout with Outsyd. This is a test listing.'
-    + (promoter ? ' The first 20 eligible buyers each receive offers for an Outsyd Tee and Cap.' : '');
+    + (capOnly ? ' The first 20 eligible buyers each receive an Outsyd Cap offer under My tickets → Collectibles.'
+      : promoter ? ' The first 20 eligible buyers each receive offers for an Outsyd Tee and Cap.' : '');
   await result(db.from('events').upsert({
-    slug,title:'Outsyd Card Payment Test',
+    slug,title:capOnly ? 'Outsyd Cap Checkout Test' : 'Outsyd Card Payment Test',
     description,
     starts_at:new Date(start).toISOString(),ends_at:new Date(start+14400000).toISOString(),
-    venue:'Outsyd test venue',city:'Lagos',category:'Music',image_url:'/assets/hero.jpg',featured:true,published:false,
-    is_test:true,max_tickets_per_user:4,collections:['top-picks','recommended'],
+    venue:'Outsyd test venue',city:'Lagos',category:'Music',image_url:capOnly ? '/assets/outsyd-cap.webp' : '/assets/hero.jpg',
+    featured:!capOnly,published:false,is_test:true,max_tickets_per_user:capOnly ? 1 : 4,collections:capOnly ? ['recommended'] : ['top-picks','recommended'],
   },{onConflict:'slug',ignoreDuplicates:true}));
-  const event = await result(db.from('events').select('id,starts_at').eq('slug',slug).single());
+  const event = await result(db.from('events').select('id,starts_at,is_test').eq('slug',slug).single());
+  if (!event.is_test) throw new Error('The event slug is already assigned to a live event.');
   if (Date.parse(event.starts_at) <= Date.now()) {
     throw new Error('This test listing has ended. Update its dates in the events table before running the seed.');
   }
@@ -46,10 +50,8 @@ async function seed() {
     event_id:event.id,name:'Regular',price_kobo:5000,eth_wei:ethPrice,capacity:60,active:true,
   },{onConflict:'event_id,name',ignoreDuplicates:true}));
   if (promoter) {
-    const collectibles = [
-      ['Outsyd Tee','/assets/outsyd-tee.webp'],
-      ['Outsyd Cap','/assets/outsyd-cap.webp'],
-    ];
+    const cap = ['Outsyd Cap','/assets/outsyd-cap.webp'];
+    const collectibles = capOnly ? [cap] : [['Outsyd Tee','/assets/outsyd-tee.webp'],cap];
     await result(db.from('collectible_campaigns').upsert(collectibles.map(([title,image_url])=>({
       event_id:event.id,promoter_did:promoter,title,image_url,quantity:20,
     })),{onConflict:'event_id,title',ignoreDuplicates:true}));

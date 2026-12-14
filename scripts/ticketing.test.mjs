@@ -6,6 +6,15 @@ import { PGlite } from '@electric-sql/pglite';
 import { compileTicket } from './compile.mjs';
 import { cityFeaturedEvents,recommendedEvents } from '../lib/event-discovery.ts';
 import { ticketChainMatchesMode,ticketExplorer } from '../lib/ticket-chains.ts';
+import { resolveTicketRpc } from '../lib/ticket-rpc.ts';
+
+test('Alchemy RPC follows the configured Base network and preserves explicit RPC settings',()=>{
+  assert.equal(resolveTicketRpc(8453,undefined,'test-key'),'https://base-mainnet.g.alchemy.com/v2/test-key');
+  assert.equal(resolveTicketRpc(84532,undefined,'test-key'),'https://base-sepolia.g.alchemy.com/v2/test-key');
+  assert.equal(resolveTicketRpc(84532,'https://rpc.example','test-key'),'https://rpc.example');
+  assert.equal(resolveTicketRpc(11155111,undefined,'test-key'),undefined);
+  assert.equal(resolveTicketRpc(84532,undefined,' '),undefined);
+});
 
 test('Home ranks private interests and fills only eligible city placements',()=>{
   const now = Date.parse('2027-01-01T00:00:00Z');
@@ -407,7 +416,10 @@ test('database enforces availability, stable order IDs, payment idempotency, min
     await assert.rejects(reserve(randomUUID()), /sold out/);
 
     const lease = randomUUID();
-    assert.equal((await sql.query('select order_id from claim_outsyd_ticket($1)',[lease])).rows[0].order_id,id);
+    const claimMint = (chain,issuer)=>sql.query('select order_id from claim_outsyd_ticket($1,$2,$3)',[lease,chain,issuer]);
+    assert.equal((await claimMint(84532,contract)).rows.length,0);
+    assert.equal((await claimMint(11155111,address)).rows.length,0);
+    assert.equal((await claimMint(11155111,contract)).rows[0].order_id,id);
     assert.equal((await sql.query('select order_id from claim_outsyd_ticket($1)',[randomUUID()])).rows.length,0);
 
     const {rows:offers} = await sql.query('select id,status,shipping_address from collectible_offers where order_id=$1 order by item_name',[id]);
@@ -453,7 +465,10 @@ test('database enforces availability, stable order IDs, payment idempotency, min
     const queued = (await transfer(bulkBuyer,address,recipient)).rows[0].id;
     assert.equal((await transfer(bulkBuyer,address,recipient)).rows[0].id,queued);
     await assert.rejects(transfer(bulkBuyer,address,'0x'+'4'.repeat(40)),/transfer in progress/);
-    await sql.query('select claim_outsyd_transfer($1)',[lease]);
+    const claimTransfer = (chain,issuer)=>sql.query('select id from claim_outsyd_transfer($1,$2,$3)',[lease,chain,issuer]);
+    assert.equal((await claimTransfer(84532,contract)).rows.length,0);
+    assert.equal((await claimTransfer(11155111,address)).rows.length,0);
+    assert.equal((await claimTransfer(11155111,contract)).rows[0].id,queued);
     await sql.query('update ticket_transfers set tx_hash=$1 where id=$2',['0x'+'2'.repeat(64),queued]);
     await sql.query('select confirm_outsyd_transfer($1,$2)',[queued,lease]);
     assert.deepEqual((await sql.query('select owner_did,owner_wallet from tickets where id=$1',[multi])).rows,[{owner_did:profileDid,owner_wallet:recipient}]);

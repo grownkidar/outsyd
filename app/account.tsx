@@ -5,6 +5,7 @@ import { PrivyProvider, usePrivy } from '@privy-io/react-auth';
 import { sepolia } from 'viem/chains';
 import { ticketChain } from '@/lib/ticket-chains';
 import type { Profile } from '@/lib/profile';
+import { homeSessionCookie } from '@/lib/home-session';
 import { useTheme } from './theme';
 
 export const chain = ticketChain(process.env.NEXT_PUBLIC_CHAIN_ID) ?? sepolia;
@@ -50,6 +51,11 @@ function Session({ children }: { children: ReactNode }) {
   const did = ready && authenticated ? user?.id : undefined;
   const [current,setCurrent] = useState<{did:string;profile:Profile | null;error:string} | null>(null);
   const [reload,setReload] = useState(0);
+  useEffect(()=>{
+    if (!ready) return;
+    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${homeSessionCookie}=${did ? '1' : ''}; Path=/; SameSite=Lax${secure}${did ? '' : '; Max-Age=0'}`;
+  },[ready,did]);
   const api: Account['api'] = useCallback(async <T,>(url: string, init?: RequestInit) => {
     const accessToken = await getAccessToken();
     if (!accessToken) throw new Error('Sign in to continue.');

@@ -44,7 +44,7 @@ export async function memberActivity(did:string):Promise<Activity> {
   for (const order of orders) {
     const event = order.ticket_types?.events;
     const eventTitle = event?.title ?? 'Your Outsyd event';
-    const href = '/tickets?ticket='+order.id;
+    const href = '/tickets?'+(order.sent_transfer ? 'tab=history&' : '')+'ticket='+order.id;
     if (preferences.payments && order.paid_at && order.method !== 'grant') {
       const title = order.status === 'payment_review' ? 'Payment under review' : 'Payment confirmed';
       add({id:'payment:'+(order.payment_order_id ?? order.id),kind:'payment',title,detail:eventTitle,date:order.paid_at,href});
@@ -52,7 +52,7 @@ export async function memberActivity(did:string):Promise<Activity> {
     if (preferences.tickets && order.received_transfer) {
       const {id,message,confirmed_at} = order.received_transfer;
       add({id:'transfer:'+id,kind:'ticket',title:'Ticket received',detail:message ? eventTitle+' · '+message : eventTitle,date:confirmed_at,href});
-    } else if (preferences.tickets && order.tickets?.minted_at) {
+    } else if (preferences.tickets && order.tickets?.minted_at && !order.sent_transfer) {
       add({id:'ticket:'+order.id,kind:'ticket',title:'Your ticket is ready',detail:eventTitle,date:order.tickets.minted_at,href});
     }
     if (preferences.eventEnded && order.status === 'paid' && event?.ends_at) {

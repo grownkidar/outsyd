@@ -36,10 +36,10 @@ export type Order = {
 };
 
 function publishedEvents(test = paystackTestMode()) {
-  return db().from('events')
+  const query = db().from('events')
     .select('id,slug,title,description,starts_at,ends_at,published_at,venue,city,category,image_url,featured,is_test,collections,max_tickets_per_user,ratings_enabled,promoter_free_listing,promoter_did,ticket_types(id,name,price_kobo,eth_wei,active)')
-    .eq('published',true)
-    .or('promoter_did.is.null,is_test.eq.'+test);
+    .eq('published',true);
+  return test ? query.or('promoter_did.is.null,is_test.eq.true') : query.eq('is_test',false);
 }
 
 type EventRow = Omit<Event,'ticket_types'> & {promoter_did:string|null;ticket_types:(Tier & {active:boolean})[]};
@@ -139,7 +139,8 @@ export async function answer(work: () => Promise<unknown>) {
     return Response.json(await work(), { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     if (error instanceof RequestError) return Response.json({ error: error.message }, { status: error.status });
-    console.error('Outsyd request failed', error instanceof Error ? error.message : 'Database or upstream request failed');
+    const message = error instanceof Error ? error.message : 'Database or upstream request failed';
+    console.error('Outsyd request failed', message.replace(/https?:\/\/[^\s)]+/gi,'[upstream URL]'));
     return Response.json({ error: 'The request could not be completed. Try again shortly.' }, { status: 503 });
   }
 }

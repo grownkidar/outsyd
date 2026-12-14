@@ -10,6 +10,7 @@ import { memberOrders } from '@/lib/server/member-orders';
 import { requireActiveMember } from '@/lib/server/member-settings';
 import { newEntryCode } from '@/lib/server/ticket-entry';
 import { ticketChainMatchesMode } from '@/lib/ticket-chains';
+import { requireTicketRpcUrl } from '@/lib/server/ticket-rpc';
 
 const uuid = z.uuid();
 const bodySchema = z.discriminatedUnion('action', [
@@ -55,7 +56,7 @@ export function POST(request: Request) {
       }
       configuredAddress('NFT_CONTRACT_ADDRESS');
       required('NFT_MINTER_PRIVATE_KEY');
-      required('ETH_RPC_URL');
+      requireTicketRpcUrl();
       if (input.method !== 'eth') {
         if (!input.email) throw new RequestError('Enter an email for your receipt.',400);
         required('PAYSTACK_SECRET_KEY');

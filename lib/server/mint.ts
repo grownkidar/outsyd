@@ -3,8 +3,9 @@ import { randomUUID } from 'node:crypto';
 import { createWalletClient, encodeFunctionData, http, keccak256, parseAbi, type Address, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { db, getOrder, required } from './db';
-import { chainClient, confirmations, configuredChain } from './payments';
+import { chainClient, confirmations, configuredAddress, configuredChain } from './payments';
 import { ticketMetadata } from './ticket-metadata';
+import { requireTicketRpcUrl } from './ticket-rpc';
 
 const abi = parseAbi(['function mint(address recipient,uint256 tokenId,string uri)', 'function ownerOf(uint256 tokenId) view returns (address)']);
 type Job = {
@@ -15,7 +16,10 @@ type Job = {
 export async function runMint() {
   const database = db();
   const lease = randomUUID();
-  const { data, error } = await database.rpc('claim_outsyd_ticket', { p_lease: lease });
+  const chain = configuredChain();
+  const { data, error } = await database.rpc('claim_outsyd_ticket', {
+    p_lease:lease,p_chain:chain.id,p_contract:configuredAddress('NFT_CONTRACT_ADDRESS').toLowerCase(),
+  });
   if (error) throw error;
   const job = data?.[0] as Job | undefined;
   if (!job) return 'idle';
@@ -28,7 +32,6 @@ export async function runMint() {
     await update({ lease_token:null, lease_until:null, retry_after:new Date(Date.now()+delay).toISOString(), ...values });
   }
   try {
-    const chain = configuredChain();
     const client = chainClient();
     if (chain.id !== job.chain_id || await client.getChainId() !== job.chain_id) throw new Error('NFT chain mismatch.');
     const order = await getOrder(job.order_id);
@@ -46,7 +49,7 @@ export async function runMint() {
       const event = tier.events as unknown as {title:string; city:string; starts_at:string};
       const uri = ticketMetadata(event.title,tier.name,event.city,event.starts_at);
       const account = privateKeyToAccount(required('NFT_MINTER_PRIVATE_KEY') as Hex);
-      const wallet = createWalletClient({ account, chain, transport:http(required('ETH_RPC_URL'),{timeout:8000,retryCount:0}) });
+      const wallet = createWalletClient({ account, chain, transport:http(requireTicketRpcUrl(),{timeout:8000,retryCount:0}) });
       const transaction = await wallet.prepareTransactionRequest({
         account, type:'eip1559', to:address, data:encodeFunctionData({abi,functionName:'mint',args:[recipient,tokenId,uri]}),
       });

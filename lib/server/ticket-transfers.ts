@@ -5,7 +5,8 @@ import { privateKeyToAccount } from 'viem/accounts';
 import { linkedWallet,linkedWalletAddresses } from './auth';
 import { db,RequestError,required } from './db';
 import { hasHostedDatabase } from './mode';
-import { chainClient,confirmations,configuredChain } from './payments';
+import { chainClient,confirmations,configuredAddress,configuredChain } from './payments';
+import { requireTicketRpcUrl,ticketRpcUrl } from './ticket-rpc';
 
 const abi = parseAbi([
   'function ownerOf(uint256 tokenId) view returns (address)',
@@ -19,7 +20,7 @@ const ticketFields = 'id,owner_did,owner_wallet,contract_address,chain_id,token_
 
 export async function queueTransfer(did:string,ticketId:string,recipient:{kind:'wallet'|'username';value:string},message:string) {
   if (!hasHostedDatabase()) throw new RequestError('Transfers require a ticket issued by Outsyd’s hosted contract.',409);
-  if (!process.env.ETH_RPC_URL || !process.env.NFT_MINTER_PRIVATE_KEY || !process.env.CRON_SECRET || !process.env.PRIVY_APP_SECRET) {
+  if (!ticketRpcUrl() || !process.env.NFT_MINTER_PRIVATE_KEY || !process.env.CRON_SECRET || !process.env.PRIVY_APP_SECRET) {
     throw new RequestError('The ticket transfer issuer is unavailable.',503);
   }
   const database = db();
@@ -63,7 +64,10 @@ export async function queueTransfer(did:string,ticketId:string,recipient:{kind:'
 export async function runTransfer() {
   const database = db();
   const lease = randomUUID();
-  const {data,error} = await database.rpc('claim_outsyd_transfer',{p_lease:lease});
+  const chain = configuredChain();
+  const {data,error} = await database.rpc('claim_outsyd_transfer',{
+    p_lease:lease,p_chain:chain.id,p_contract:configuredAddress('NFT_CONTRACT_ADDRESS').toLowerCase(),
+  });
   if (error) throw error;
   const job = data?.[0] as TransferJob | undefined;
   if (!job) return 'idle';
@@ -79,7 +83,6 @@ export async function runTransfer() {
     if (readError) throw readError;
     const ticket = row as Ticket;
     const address = ticket.contract_address;
-    const chain = configuredChain();
     const client = chainClient();
     if (chain.id !== ticket.chain_id || await client.getChainId() !== ticket.chain_id) throw new Error('NFT chain mismatch.');
     const tokenId = BigInt(ticket.token_id);
@@ -87,7 +90,7 @@ export async function runTransfer() {
     let hash = job.tx_hash;
     if (!raw || !hash) {
       const account = privateKeyToAccount(required('NFT_MINTER_PRIVATE_KEY') as Hex);
-      const wallet = createWalletClient({account,chain,transport:http(required('ETH_RPC_URL'),{timeout:8000,retryCount:0})});
+      const wallet = createWalletClient({account,chain,transport:http(requireTicketRpcUrl(),{timeout:8000,retryCount:0})});
       const simulation = await client.simulateContract({account,address,abi,functionName:'transferTicket',
         args:[job.from_wallet,job.to_wallet,tokenId]}).catch((cause:unknown)=>{
         if (cause instanceof BaseError && cause.walk((item)=>item instanceof ContractFunctionRevertedError)) return null;
