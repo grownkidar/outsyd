@@ -23,7 +23,7 @@ export const promoterEventSchema = z.object({
   id:z.uuid().optional(),title:z.string().trim().min(2).max(100),description:z.string().trim().min(10).max(8000),
   venue:z.string().trim().min(2).max(150),city:z.string().trim().min(1).max(100),category:z.string().trim().min(1).max(60),
   starts_at:z.iso.datetime(),ends_at:z.iso.datetime(),image_url:image,published:z.boolean(),max_tickets_per_user:z.number().int().min(1).max(10),
-  rating:z.number().min(1).max(5).multipleOf(0.1).nullable().optional(),
+  ratings_enabled:z.boolean().optional(),
   promoter_featured:z.boolean(),ticket_types:z.array(tier).max(maxPromoterTicketTiers),
 }).refine(value=>new Set(value.ticket_types.map(item=>item.name.toLowerCase())).size===value.ticket_types.length,'Use a different name for each ticket tier.')
   .refine(value=>!value.ticket_types.some(item=>item.name==='Table') || value.category.toLowerCase()==='nightlife','Table tickets are available for nightlife events.');

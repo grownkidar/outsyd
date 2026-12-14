@@ -11,7 +11,7 @@ export const proPlans = [
       'Public promoter profile with a separate photo and event history',
       'Set prices and capacity for standard ticket tiers',
       'One ticket per buyer per event',
-      'Set an event rating and receive community ratings',
+      'Enable ratings from verified ticket buyers',
       'Secure ticket sales and payments',
       'Digital tickets and QR check-in',
       'Basic sales and attendance tracking',

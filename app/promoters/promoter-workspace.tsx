@@ -81,7 +81,7 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
       await onSubmit({
         ...(event ? {id:event.id} : {}),title:value('title'),description:value('description'),venue:value('venue'),city:value('city'),
         starts_at:lagosTime(value('starts')),ends_at:lagosTime(value('ends')),category,image_url:imageUrl,
-        ...(!free ? {rating:value('rating') ? Number(value('rating')) : null} : {}),
+        ...(!free ? {ratings_enabled:fields.has('ratings_enabled')} : {}),
         published:value('publish')==='yes',max_tickets_per_user:premium ? Number(value('maximum')) : 1,
         promoter_featured:premium && fields.has('featured'),ticket_types:ticketTypes,
       });
@@ -99,8 +99,8 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
       <label className="field">City<input name="city" required maxLength={100} defaultValue={event?.city}/></label>
       <label className="field">Starts (WAT)<input name="starts" type="datetime-local" required defaultValue={lagosInput(event?.starts_at)}/></label>
       <label className="field">Ends (WAT)<input name="ends" type="datetime-local" required defaultValue={lagosInput(event?.ends_at)}/></label>
-      {!free && <label className="field">Promoter rating (optional)<input name="rating" type="number" min={1} max={5} step="0.1"
-        defaultValue={event?.rating ?? ''} placeholder="1–5 stars"/></label>}
+      {!free && <label className="choice"><input type="checkbox" name="ratings_enabled" defaultChecked={event?.ratings_enabled}/>
+        Enable ratings for ticket buyers</label>}
       <label className="field pro-wide">Description<textarea name="description" required minLength={10} maxLength={8000} rows={4} defaultValue={event?.description}/></label>
       <label className="field pro-wide">{event ? 'Replace cover image' : 'Cover image'}<input name="cover" type="file" accept="image/jpeg,image/png,image/webp"/>
         <span className="muted">JPG, PNG or WebP up to 4 MB.</span>

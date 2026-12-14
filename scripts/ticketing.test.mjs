@@ -17,8 +17,8 @@ test('Home ranks private interests and fills only eligible city placements',()=>
     event('test','02',{featurePriority:2,is_test:true}),event('no-cover','02',{image_url:'/assets/hero.jpg'}),
     event('abuja','03',{city:'Abuja',featurePriority:2}),event('ordinary','02',{category:'Tech',featured:false,featurePriority:0})];
   assert.deepEqual(cityFeaturedEvents(listings,'lagos',false,now).map(item=>item.id),['editorial','premium-early','premium-late']);
-  const rated = listings.map(item=>item.id==='premium-late' ? {...item,communityRating:4.8,ratingCount:12}
-    : item.id==='premium-early' ? {...item,rating:5} : item);
+  const rated = listings.map(item=>item.id==='premium-late' ? {...item,ratings_enabled:true,communityRating:4.8,ratingCount:12}
+    : item.id==='premium-early' ? {...item,ratings_enabled:false,communityRating:5,ratingCount:20} : item);
   assert.deepEqual(cityFeaturedEvents(rated,'lagos',false,now).map(item=>item.id),['editorial','premium-late','premium-early']);
   assert.deepEqual(cityFeaturedEvents(listings,'Abuja',false,now).map(item=>item.id),['abuja']);
   assert.equal(recommendedEvents(listings,['Tech'],[],now)[0].id,'ordinary');
@@ -150,18 +150,44 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
     assert.equal((await sql.query("select * from outsyd_promoter_metrics($1,'test')",[free])).rows.length,0);
     await assert.rejects(save(basic,{...eventDetails,max_tickets_per_user:2}),/requires Premium/);
     await assert.rejects(save(basic,{...eventDetails,promoter_featured:true}),/requires Premium/);
-    const basicEvent = (await save(basic,{...eventDetails,slug:'basic-event',rating:4.2})).rows[0].id;
+    const basicDetails = {...eventDetails,slug:'basic-event'};
+    const basicEvent = (await save(basic,basicDetails)).rows[0].id;
     const rate = (event,did,stars)=>sql.query('select * from outsyd_rate_event($1,$2,true,$3)',[event,did,stars]);
+    const ratingStatus = (did,testMode=true)=>sql.query('select * from outsyd_event_member_rating_status($1,$2,$3)',[basicEvent,did,testMode]);
+    const ratingSummary = ()=>sql.query('select average,votes from outsyd_event_rating_summary(array[$1]::uuid[])',[basicEvent]);
+    assert.deepEqual((await ratingStatus(staff)).rows,[]);
+    await assert.rejects(rate(basicEvent,staff,4),/Ratings are unavailable/);
+    await save(basic,{...basicDetails,ratings_enabled:true},basicEvent);
+    const {rows:[ratingTier]} = await sql.query('select id from ticket_types where event_id=$1',[basicEvent]);
+    const reserveRatingTicket = async (did)=>{
+      const id = randomUUID();
+      await sql.query("select outsyd_reserve_event_checkout($1,$2,$3,$4,'card',84532,null,1,null)",
+        [id,ratingTier.id,did,'0x'+'1'.repeat(40)]);
+      return id;
+    };
+    const settleRatingTicket = (id,token)=>sql.query('select settle_outsyd_order($1,$2,now(),$3,$4)',
+      [id,'paystack:rating-'+token,'0x'+'2'.repeat(40),token]);
+    const staffRatingOrder = await reserveRatingTicket(staff);
+    assert.deepEqual((await ratingStatus(staff)).rows,[{can_rate:false,own_rating:null}]);
+    await assert.rejects(rate(basicEvent,staff,4),/Only confirmed ticket buyers/);
+    await settleRatingTicket(staffRatingOrder,'66501');
+    await settleRatingTicket(await reserveRatingTicket(free),'66502');
+    assert.deepEqual((await ratingStatus(staff,false)).rows,[]);
+    assert.deepEqual((await ratingStatus(staff)).rows,[{can_rate:true,own_rating:null}]);
+    await sql.query('insert into event_member_ratings(event_id,privy_did,stars) values($1,$2,5)',[basicEvent,premium]);
     assert.deepEqual((await rate(basicEvent,staff,4)).rows,[{average:'4.0',votes:1}]);
     assert.deepEqual((await rate(basicEvent,free,2)).rows,[{average:'3.0',votes:2}]);
     assert.deepEqual((await rate(basicEvent,staff,5)).rows,[{average:'3.5',votes:2}]);
-    assert.equal((await sql.query('select rating from events where id=$1',[basicEvent])).rows[0].rating,'4.2');
-    await assert.rejects(rate(basicEvent,basic,5),/promoter workspace/);
+    assert.deepEqual((await ratingStatus(staff)).rows,[{can_rate:true,own_rating:5}]);
+    assert.deepEqual((await ratingStatus(premium)).rows,[{can_rate:false,own_rating:null}]);
+    await assert.rejects(rate(basicEvent,basic,5),/cannot rate their own event/);
     await assert.rejects(rate(freeEvent,staff,5),/Ratings are unavailable/);
-    await assert.rejects(save(free,{...draft,published:true,rating:5},freeEvent,freeTickets(200000)),/requires Basic or Premium/);
-    await save(basic,{...eventDetails,slug:'basic-event',rating:null},basicEvent);
-    assert.deepEqual((await sql.query('select rating from events where id=$1',[basicEvent])).rows,[{rating:null}]);
-    assert.deepEqual((await sql.query('select average,votes from outsyd_event_rating_summary(array[$1]::uuid[])',[basicEvent])).rows,[{average:'3.5',votes:2}]);
+    await assert.rejects(save(free,{...draft,published:true,ratings_enabled:true},freeEvent,freeTickets(200000)),/requires Basic or Premium/);
+    await save(basic,{...basicDetails,ratings_enabled:false},basicEvent);
+    await assert.rejects(rate(basicEvent,staff,5),/Ratings are unavailable/);
+    assert.deepEqual((await ratingSummary()).rows,[]);
+    await save(basic,{...basicDetails,ratings_enabled:true},basicEvent);
+    assert.deepEqual((await ratingSummary()).rows,[{average:'3.5',votes:2}]);
     const {rows:[profileEdit]} = await sql.query("select outsyd_save_promoter_profile($1,'test','ignored_handle',$2) as slug",[basic,{
       name:'New promoter name',city:'Abuja',description:'Independent cultural events.',category:'Collective',
       website:'https://example.com',contact:'private@example.com',social:'',evidence:'https://example.com/private',
@@ -208,8 +234,8 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
     assert.deepEqual(await savedCustom(),{id:initialCustom.id,price_kobo:17500});
     assert.equal((await sql.query('select id from ticket_types where event_id=$1 and name=$2',[premiumDraftId,additional.name])).rows.length,0);
     const premiumTiers = JSON.stringify([regular,vip,vvip,custom,additional]);
-    const premiumEvent = (await save(premium,{...eventDetails,max_tickets_per_user:4,promoter_featured:true,rating:4.5},null,premiumTiers)).rows[0].id;
-    assert.deepEqual((await sql.query('select rating from events where id=$1',[premiumEvent])).rows,[{rating:'4.5'}]);
+    const premiumEvent = (await save(premium,{...eventDetails,max_tickets_per_user:4,promoter_featured:true,ratings_enabled:true},null,premiumTiers)).rows[0].id;
+    assert.deepEqual((await sql.query('select ratings_enabled from events where id=$1',[premiumEvent])).rows,[{ratings_enabled:true}]);
     const {rows:[offer]} = await sql.query('select id from ticket_types where event_id=$1 and name=$2',[premiumEvent,custom.name]);
     await sql.query("insert into promoter_discounts(event_id,code,percent,max_uses) values($1,'GUEST20',20,1)",[premiumEvent]);
     const order = randomUUID();

@@ -63,7 +63,7 @@ export type Event = {
   sandbox?: boolean;
   is_test?: boolean;
   max_tickets_per_user?: number;
-  rating?: number | null;
+  ratings_enabled?: boolean;
   communityRating?: number | null;
   ratingCount?: number;
   promoter_free_listing?: boolean;

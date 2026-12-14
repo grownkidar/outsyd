@@ -1,7 +1,7 @@
 'use client';
 
 import { Star } from 'lucide-react';
-import { useEffect,useRef,useState } from 'react';
+import { useEffect,useState } from 'react';
 import type { Event } from '@/lib/catalog';
 import { hasPrivy,useAccount } from '../../account';
 import { AuthEntry } from '../../auth-entry';
@@ -16,25 +16,27 @@ export function EventRating({event,interactive,returnTo}:{event:Event;interactiv
 
 function RatingPanel({event,interactive,returnTo}:{event:Event;interactive:boolean;returnTo:string}) {
   const {accountId,api} = useAccount();
+  const [canRate,setCanRate] = useState<boolean|null>(null);
   const [ownRating,setOwnRating] = useState<number|null>(null);
   const [result,setResult] = useState<RatingResult>();
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
   const [signIn,setSignIn] = useState(false);
-  const lookup = useRef<AbortController|null>(null);
 
   useEffect(()=>{
     if (!interactive || !accountId) return;
     const controller = new AbortController();
     const {signal} = controller;
-    lookup.current = controller;
-    api<{ownRating:number|null}>('/api/event-ratings?event='+encodeURIComponent(event.id),{signal})
-      .then(({ownRating})=>{if (!signal.aborted) setOwnRating(ownRating);}).catch(()=>{});
+    api<{canRate:boolean;ownRating:number|null}>('/api/event-ratings?event='+encodeURIComponent(event.id),{signal})
+      .then(({canRate,ownRating})=>{
+        if (signal.aborted) return;
+        setCanRate(canRate);
+        setOwnRating(ownRating);
+      }).catch(()=>{if (!signal.aborted) setError('Could not check your ticket purchase.');});
     return ()=>controller.abort();
   },[accountId,api,event.id,interactive]);
 
   async function rate(stars:number) {
-    lookup.current?.abort();
     setBusy(true);setError('');
     try {
       const saved = await api<RatingResult>('/api/event-ratings',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -51,10 +53,11 @@ function RatingPanel({event,interactive,returnTo}:{event:Event;interactive:boole
     <h2 id="event-rating-heading">Event ratings</h2>
     <div className="event-rating">
       <Star size={17} fill={average!=null ? 'currentColor' : 'none'} aria-hidden="true"/>
-      <span>{average==null ? 'No community ratings yet' : `${average.toFixed(1)} out of 5 · ${count} ${count===1 ? 'rating' : 'ratings'}`}</span>
+      <span>{average==null ? 'No ticket buyer ratings yet' : `${average.toFixed(1)} out of 5 · ${count} ${count===1 ? 'rating' : 'ratings'}`}</span>
     </div>
-    {event.rating!=null && <p className="muted">Promoter rating {event.rating.toFixed(1)} out of 5</p>}
-    {interactive && hasPrivy && (accountId ? <>
+    {interactive && hasPrivy && !accountId && <button type="button" className="plain auth-link" onClick={()=>setSignIn(true)}>Sign in to rate</button>}
+    {interactive && hasPrivy && accountId && canRate===false && <p className="muted">Ratings are open to confirmed ticket buyers.</p>}
+    {interactive && hasPrivy && accountId && canRate && <>
       <div className="event-rate-controls" role="group" aria-label="Your rating">
         {ratings.map(stars=><button type="button" className="event-rate-star" key={stars} aria-pressed={ownRating===stars}
           aria-label={stars===1 ? 'Rate 1 star' : `Rate ${stars} stars`} disabled={busy} onClick={()=>void rate(stars)}>
@@ -62,8 +65,8 @@ function RatingPanel({event,interactive,returnTo}:{event:Event;interactive:boole
         </button>)}
       </div>
       {ownRating!=null && <p className="muted" role="status">Your rating {ownRating} out of 5</p>}
-      {error && <p className="danger" role="alert">{error}</p>}
-    </> : <button type="button" className="plain auth-link" onClick={()=>setSignIn(true)}>Sign in to rate</button>)}
+    </>}
+    {error && <p className="danger" role="alert">{error}</p>}
     {signIn && <AuthEntry close={()=>setSignIn(false)} returnTo={returnTo} context="Sign in to rate this event."/>}
   </section>;
 }

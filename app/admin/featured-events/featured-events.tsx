@@ -50,7 +50,7 @@ function AccountFeaturedEvents() {
     <h2>Home carousel</h2>
     {selected.length ? <ol>{selected.map(event=><li key={event.id}><Link href={eventHref(event.slug)}>{event.title}</Link></li>)}</ol>
       : <p>No featured events qualify in this city.</p>}
-    <p className="muted">Outsyd picks rank first. Within each group, community ratings help rank events and carry more weight as more people vote. Event date breaks ties.</p>
+    <p className="muted">Outsyd picks rank first. Within each group, verified ticket buyer ratings help rank events and carry more weight as more buyers vote. Event date breaks ties.</p>
     {error && <p role="alert" className="danger">{error}</p>}
     <h2>Upcoming listings</h2>
     {visible.map(event=>{
@@ -60,7 +60,7 @@ function AccountFeaturedEvents() {
         <img src={event.image_url} alt="" width={80} height={64}/>
         <div><h3><Link href={eventHref(event.slug)}>{event.title}</Link></h3>
           <p className="muted">{eventDate(event.starts_at)} · {editorial ? 'Outsyd pick' : event.featurePriority===1 ? 'Premium submission' : 'No placement requested'}</p>
-          {event.communityRating!=null && <p className="muted">Community rating {event.communityRating.toFixed(1)} out of 5 · {event.ratingCount} {event.ratingCount===1 ? 'vote' : 'votes'}</p>}
+          {event.communityRating!=null && <p className="muted">Ticket buyer rating {event.communityRating.toFixed(1)} out of 5 · {event.ratingCount} {event.ratingCount===1 ? 'vote' : 'votes'}</p>}
           {problems.length>0 && <p className="muted">{problems.join(' · ')}</p>}
         </div>
         <button type="button" className="button secondary" disabled={saving || (!catalogue.localPreview && Boolean(event.is_test)!==catalogue.test) || (!editorial && problems.length>0)}

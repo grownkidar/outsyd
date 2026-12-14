@@ -11,7 +11,7 @@ import { requireCompletedProfile } from './profiles';
 import { promoterRegistration,registrationStatus } from './promoter-registration';
 import { verifyEntryCode } from './ticket-entry';
 
-const eventFields = 'id,slug,title,description,starts_at,ends_at,venue,city,category,image_url,published,is_test,max_tickets_per_user,rating,promoter_featured,promoter_verified_at,promoter_free_listing,ticket_types(id,name,price_kobo,eth_wei,capacity,active)';
+const eventFields = 'id,slug,title,description,starts_at,ends_at,venue,city,category,image_url,published,is_test,max_tickets_per_user,ratings_enabled,promoter_featured,promoter_verified_at,promoter_free_listing,ticket_types(id,name,price_kobo,eth_wei,capacity,active)';
 const profileFields = 'slug,name,city,bio,avatar_object';
 const testDomain = () => proDomain()==='test';
 

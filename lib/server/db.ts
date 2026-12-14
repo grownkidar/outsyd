@@ -37,7 +37,7 @@ export type Order = {
 
 function publishedEvents(test = paystackTestMode()) {
   return db().from('events')
-    .select('id,slug,title,description,starts_at,ends_at,published_at,venue,city,category,image_url,featured,is_test,collections,max_tickets_per_user,rating,promoter_free_listing,promoter_did,ticket_types(id,name,price_kobo,eth_wei,active)')
+    .select('id,slug,title,description,starts_at,ends_at,published_at,venue,city,category,image_url,featured,is_test,collections,max_tickets_per_user,ratings_enabled,promoter_free_listing,promoter_did,ticket_types(id,name,price_kobo,eth_wei,active)')
     .eq('published',true)
     .or('promoter_did.is.null,is_test.eq.'+test);
 }

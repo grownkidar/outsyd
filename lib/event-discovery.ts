@@ -25,7 +25,7 @@ export function featureProblems(event:Event,allowTest:boolean,now=Date.now()) {
 const byDate = (a:Event,b:Event)=>Date.parse(a.starts_at)-Date.parse(b.starts_at) || a.slug.localeCompare(b.slug);
 const featurePriority = (event:Event)=>event.featurePriority ?? Number(event.featured);
 const featuredRating = (event:Event)=>{
-  const count = event.promoter_free_listing ? 0 : event.ratingCount ?? 0;
+  const count = event.ratings_enabled && !event.promoter_free_listing ? event.ratingCount ?? 0 : 0;
   return ((event.communityRating ?? 3)*count + 3*3)/(count+3);
 };
 

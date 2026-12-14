@@ -65,11 +65,11 @@ Basic and Premium promoters can edit registration details and upload a separate 
 
 Home ranks upcoming events with available tickets in the selected city using the member’s profile interests and categories matched by recent searches. Only the category and its latest search timestamp are stored for the account. Search interest fades over 30 days. The feed limits repeats in its first recommendations when more categories are available.
 
-Open **Promoter management → Manage Featured Events** from an account in `OUTSYD_PROMOTER_ADMINS`. Select a city to preview its three slots and use **Feature event** to mark an eligible listing as an Outsyd pick. Premium promoters can submit their own listings with **Include in featured discovery**. The carousel gives Outsyd picks priority, then uses eligible Premium submissions. Within each group, community ratings affect rank and carry more weight as the vote count rises. Unrated events start at a neutral score, and the sooner event wins when scores tie. Slots can remain empty.
+Open **Promoter management → Manage Featured Events** from an account in `OUTSYD_PROMOTER_ADMINS`. Select a city to preview its three slots and use **Feature event** to mark an eligible listing as an Outsyd pick. Premium promoters can submit their own listings with **Include in featured discovery**. The carousel gives Outsyd picks priority, then uses eligible Premium submissions. Within each group, verified ticket buyer ratings affect rank and carry more weight as the vote count rises. Unrated events start at a neutral score, and the sooner event wins when scores tie. Slots can remain empty.
 
 A candidate must be published and upcoming in the selected city, with a title, category, venue, a description of at least 20 characters, a cover, and an active ticket tier with available capacity. Sold tickets and active reservations count toward capacity. The live carousel excludes test listings and requires artwork beyond the default cover. Restricted promoters are removed from the public catalogue.
 
-Basic and Premium promoters can add an optional promoter rating in the event editor. The event page labels it separately from the community average. Signed-in members can leave or update one vote per eligible published event. A promoter’s own rating stays separate from the votes used for Featured Events. Free-plan events have no rating controls or public ratings.
+Basic and Premium promoters can enable ratings in the event editor. Signed-in buyers with a confirmed paid order can leave or update one rating per published event. Ratings are hidden when the promoter disables them and on Free-plan listings.
 
 
 

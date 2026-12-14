@@ -83,7 +83,7 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
               </div>
               <p>{event.description}</p>
             </section>}
-            {!event.promoter_free_listing && <EventRating event={event} interactive={!demo} returnTo={eventPageHref}/>}
+            {event.ratings_enabled && !event.promoter_free_listing && <EventRating event={event} interactive={!demo} returnTo={eventPageHref}/>}
           </article>
           <section className="event-tickets profile-panel stack" id="event-tickets" tabIndex={-1} aria-labelledby="event-tickets-heading">
             <h2 id="event-tickets-heading">Tickets</h2>

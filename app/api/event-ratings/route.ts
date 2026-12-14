@@ -18,10 +18,11 @@ export function GET(request:Request) {
     const did = await member(request);
     const input = z.uuid().safeParse(new URL(request.url).searchParams.get('event'));
     if (!input.success) throw new RequestError('Choose a valid event.',400);
-    const {data,error} = await db().from('event_member_ratings').select('stars,events!inner(id)')
-      .eq('event_id',input.data).eq('privy_did',did).eq('events.published',true).eq('events.promoter_free_listing',false).maybeSingle();
+    const {data,error} = await db().rpc('outsyd_event_member_rating_status',{
+      p_event:input.data,p_did:did,p_test:paystackTestMode(),
+    }).maybeSingle<{can_rate:boolean;own_rating:number|null}>();
     if (error) throw error;
-    return {ownRating:data?.stars ?? null};
+    return {canRate:data?.can_rate ?? false,ownRating:data?.own_rating ?? null};
   });
 }
 
