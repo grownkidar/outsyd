@@ -16,7 +16,6 @@ const uuid = z.uuid();
 const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('reserve'), id: uuid, tier: uuid, wallet: z.string().refine((value) => isAddress(value)),
     method: z.enum(['card','bank_transfer','eth']), email: z.email().max(254).optional(), quantity: z.number().int().min(1).max(10).default(1),
-    acceptTestnetTicket:z.boolean().optional(),
     promo:z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{3,20}$/).optional() }),
   z.object({ action: z.literal('verify'), id: uuid, hash: z.string().regex(/^0x[0-9a-fA-F]{64}$/).optional() }),
   z.object({ action: z.literal('test'), tier: z.string().max(32), wallet: z.string().refine((value) => isAddress(value)) }),
@@ -54,9 +53,6 @@ export function POST(request: Request) {
       const availability = checkoutAvailability();
       if (!(input.method === 'eth' ? availability.eth : availability.card)) {
         throw new RequestError('Checkout is being set up for this payment method.',503);
-      }
-      if (availability.livePaystackOnSepolia && !input.acceptTestnetTicket) {
-        throw new RequestError('Confirm that this NGN payment issues a Base Sepolia ticket.',400);
       }
       configuredAddress('NFT_CONTRACT_ADDRESS');
       required('NFT_MINTER_PRIVATE_KEY');
