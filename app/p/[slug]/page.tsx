@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { BadgeCheck,MapPin } from 'lucide-react';
+import { MapPin } from 'lucide-react';
+import { ProBadge } from '../../pro-badge';
 import { eventDate,eventHref } from '@/lib/catalog';
 import { publicPromoter } from '@/lib/server/db';
 import { hasHostedDatabase } from '@/lib/server/mode';
@@ -17,7 +18,8 @@ export default async function PromoterProfilePage({params}:{params:Promise<{slug
   return <><div className="desktop-shell wrap" data-workspace-root="true">
     <DesktopRail current="promoters"/>
     <main className="workspace-main profile-page public-promoter-page">
-      <header className="profile-panel pro-panel"><h1>{profile.name} {profile.verified && <BadgeCheck size={25} aria-label="Verified promoter"/>}</h1>
+      <header className="profile-panel pro-panel"><h1>{profile.name}</h1>
+        <ProBadge state={profile.badge}/>
         <p className="event-promoter"><MapPin size={16}/> {profile.city}</p>
         {profile.bio && <p>{profile.bio}</p>}
       </header>

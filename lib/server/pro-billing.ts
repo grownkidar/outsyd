@@ -7,7 +7,9 @@ import { db,RequestError,required } from './db';
 import { hasHostedDatabase,paystackTestMode } from './mode';
 import { requestPaystack } from './payments';
 import { requireCompletedProfile } from './profiles';
-import { promoterRegistration,registrationStatus,requirePromoterRegistration } from './promoter-registration';
+import { isOrganizerAdmin,promoterRegistration,registrationStatus,requireOrganizer } from './promoter-registration';
+import { earlyAccessDisclosure } from '@/lib/organizer';
+import { identitySummary } from './promoter-identity';
 
 type Domain = 'live'|'test';
 type Purchase = {
@@ -53,17 +55,25 @@ export async function proStatus(did:string) {
     monthly:billingReady && validCode(providerPlan(id,'monthly'),'PLN'),
     annually:billingReady && validCode(providerPlan(id,'annually'),'PLN'),
   }]));
-  if (!hasHostedDatabase()) return {access:null as ProAccess,pending:null,available,domain,renewing:false,registration:registrationStatus(null,domain)};
-  const [membership,open,registration] = await Promise.all([
+  if (!hasHostedDatabase()) return {access:null as ProAccess,pending:null,available,domain,renewing:false,registration:registrationStatus(null),badge:null,history:[]};
+  const [membership,open,registration,badge,history,verification] = await Promise.all([
     getMembership(did),db().from('pro_checkouts').select('id,plan,cycle').eq('privy_did',did).eq('domain',domain).is('paid_at',null).maybeSingle(),
     promoterRegistration(did,domain),
+    db().rpc('outsyd_promoter_badge',{p_did:did,p_domain:domain}),
+    db().from('pro_payments').select('reference,amount,paid_at,reversed_at,pro_checkouts!inner(privy_did,domain)')
+      .eq('pro_checkouts.privy_did',did).eq('pro_checkouts.domain',domain).order('paid_at',{ascending:false}).limit(30),
+    identitySummary(did,domain),
   ]);
   if (open.error) throw open.error;
+  if (badge.error) throw badge.error;
+  if (history.error) throw history.error;
   const access:ProAccess = membership && Date.parse(membership.paid_until)>Date.now() ? {
     plan:membership.plan,cycle:membership.cycle,paidUntil:membership.paid_until,status:membership.provider_status,
-  } : registration?.free_activated_at && registration.verified_at ? {plan:'free'} : null;
-  return {access,pending:open.data ? {...open.data,reference:proReferencePrefix+open.data.id} : null,available,domain,registration:registrationStatus(registration,domain),
-    renewing:Boolean(membership && ['active','attention','non-renewing'].includes(membership.provider_status ?? ''))};
+  } : registration?.free_activated_at && registration.organizer_status==='approved' ? {plan:'free'} : null;
+  return {access,pending:open.data ? {...open.data,reference:proReferencePrefix+open.data.id} : null,available,domain,
+    registration:registrationStatus(registration),badge:badge.data,verification,administrator:isOrganizerAdmin(did),
+    history:history.data.map(({reference,amount,paid_at,reversed_at})=>({reference,amount,paid_at,reversed_at})),
+    renewing:Boolean(membership && ['active','attention'].includes(membership.provider_status ?? ''))};
 }
 
 async function getPurchase(id:string,did?:string) {
@@ -85,7 +95,7 @@ export async function startProCheckout(did:string,plan:ProPlan,cycle:BillingCycl
     throw new RequestError('Paystack checkout for this plan is awaiting configuration.',503);
   }
   const amount = proPrice(proPlans.find(({id})=>id===plan)!.monthlyKobo,cycle);
-  await requirePromoterRegistration(did,domain);
+  await requireOrganizer(did,domain);
   const [gateway,email] = await Promise.all([gatewayPlan(code),linkedEmail(did),requireCompletedProfile(did)]);
   if (gateway.plan_code!==code || gateway.amount!==amount || gateway.currency!=='NGN' || gateway.domain!==domain || gateway.interval!==cycle) {
     throw new RequestError('This Paystack plan has a different price, currency, or billing interval.',503);
@@ -97,6 +107,10 @@ export async function startProCheckout(did:string,plan:ProPlan,cycle:BillingCycl
   if (error?.code === 'P0001') throw new RequestError(error.message,409);
   if (error) throw error;
   const order = data as Purchase;
+  const disclosure = await database.from('pro_checkouts').update({
+    disclosure_version:earlyAccessDisclosure,disclosure_accepted_at:new Date().toISOString(),
+  }).eq('id',order.id).eq('privy_did',did).is('disclosure_accepted_at',null);
+  if (disclosure.error) throw disclosure.error;
   if (order.checkout_url) return {url:order.checkout_url};
   if (order.email!==email || order.provider_plan!==code) throw new RequestError('Billing details changed. Contact support to resume this checkout.',409);
   const callback = new URL('/promoters',required('APP_URL'));
@@ -220,6 +234,22 @@ export async function handleProPaystack(event:{event:string;data?:unknown}) {
   if (event.event==='charge.success' && data.reference?.startsWith(proReferencePrefix)) {
     const id = data.reference.slice(proReferencePrefix.length);
     if (/^[a-f0-9-]{36}$/i.test(id)) await verifyProCheckout(id);
+    return;
+  }
+  if (event.event==='refund.processed' || event.event==='charge.dispute.resolve') {
+    const reversal = event.data as {transaction?:{reference?:string};transaction_reference?:string};
+    const reference = reversal.transaction?.reference ?? reversal.transaction_reference;
+    if (!validReference(reference)) return;
+    const {data:payment,error} = await db().from('pro_payments').select('amount,pro_checkouts!inner(domain)')
+      .eq('reference',reference).eq('pro_checkouts.domain',proDomain()).is('reversed_at',null).maybeSingle();
+    if (error) throw error;
+    if (!payment) return;
+    const charge = await requestPaystack<Charge>('transaction/verify/'+encodeURIComponent(reference));
+    if (charge.reference!==reference || charge.domain!==proDomain() || charge.amount!==payment.amount ||
+      charge.currency!=='NGN' || charge.status!=='reversed') return;
+    if (event.event==='refund.processed' && (event.data as {amount?:number}).amount!==payment.amount) return;
+    const result = await db().rpc('outsyd_reverse_pro_charge',{p_reference:reference,p_domain:proDomain()});
+    if (result.error) throw result.error;
     return;
   }
   if (!['subscription.create','subscription.not_renew','subscription.disable','invoice.payment_failed','invoice.update'].includes(event.event)) return;

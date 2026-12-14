@@ -3,7 +3,8 @@
 import { useEffect,useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft,BadgeCheck,CalendarDays,MapPin,Star } from 'lucide-react';
+import { ArrowLeft,CalendarDays,MapPin,Star } from 'lucide-react';
+import { ProBadge } from '../../pro-badge';
 import { eventDate,eventHref,money,type CheckoutAvailability,type Event } from '@/lib/catalog';
 import { useActivity } from '../../activity';
 import { hasPrivy } from '../../account';
@@ -56,13 +57,14 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
               <div className="event-desktop-save">{bookmark}</div>
             </div>
             <div className="event-title-row">
-              <h1>{event.title} {event.promoter?.eventVerified && <BadgeCheck className="event-verified" size={24} aria-label="Verified event"/>}</h1>
+              <h1>{event.title}</h1>
               {price && <span className="event-price">{price}</span>}
             </div>
             <p className="event-subtitle">{event.category}{event.is_test || event.sandbox ? ' · Test event' : ''}</p>
-            {event.promoter && <Link className="plain event-promoter" href={'/p/'+event.promoter.slug}>
-              {event.promoter.name}{event.promoter.verified && <BadgeCheck size={16} aria-label="Verified promoter"/>}
-            </Link>}
+            {event.promoter && <div className="event-organizer">
+              <Link className="plain event-promoter" href={'/p/'+event.promoter.slug}>{event.promoter.name}</Link>
+              <ProBadge state={event.promoter.badge}/>
+            </div>}
             <dl className="event-facts">
               <div><dt><CalendarDays size={17} aria-hidden="true"/> Date and time</dt>
                 <dd><time dateTime={event.starts_at}>{eventDate(event.starts_at,true)} WAT</time></dd></div>

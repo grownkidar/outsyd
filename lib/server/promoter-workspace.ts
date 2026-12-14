@@ -41,6 +41,9 @@ export async function promoterDashboard(did:string,page:number):Promise<Promoter
 
 export async function savePromoterProfile(did:string,details:Pick<PromoterProfile,'name'|'city'|'bio'>) {
   await requirePro(did,'basic');
+  const approval = await db().rpc('outsyd_organizer_approved',{p_did:did,p_domain:proDomain()});
+  expected(approval.error);
+  if (!approval.data) throw new RequestError('Organizer approval is required for a public profile.',403);
   const member = await requireCompletedProfile(did);
   if (!member) throw new RequestError('Complete your personal profile first.',409);
   const database = db();
@@ -109,17 +112,6 @@ export async function saveDiscount(did:string,event:string,discount:{code:string
   await ownEvent(did,event);
   const {error} = await db().from('promoter_discounts').upsert({event_id:event,...discount},{onConflict:'event_id,code'});
   expected(error);
-}
-
-export async function requestVerification(did:string) {
-  await requirePro(did,'premium');
-  const {data,error} = await db().from('promoter_profiles')
-    .update({verification_requested_at:new Date().toISOString()}).eq('privy_did',did).is('verification_requested_at',null).select('slug').maybeSingle();
-  expected(error);
-  if (data) return;
-  const exists = await db().from('promoter_profiles').select('slug').eq('privy_did',did).maybeSingle();
-  expected(exists.error);
-  if (!exists.data) throw new RequestError('Save your public promoter profile before requesting verification.',409);
 }
 
 export async function distribute(did:string,id:string,event:string,tier:string,usernames:string[]) {

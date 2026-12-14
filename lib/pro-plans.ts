@@ -1,3 +1,5 @@
+import type { Organizer,OrganizerStatus,ProBadgeState } from './organizer';
+
 export type BillingCycle = 'monthly' | 'annually';
 
 export const proPlans = [
@@ -17,11 +19,9 @@ export const proPlans = [
   },
   {
     id:'premium',name:'Premium',monthlyKobo:1000000,audience:'For professional and growing promoters',
-    headline:'Get verified. Reach more people. Grow your events.',
+    headline:'Reach more people. Manage larger events.',
     benefits:[
       'Everything in Basic',
-      'Verified Promoter checkmark',
-      'Verified Event checkmark',
       'Buy multiple tickets in one transaction',
       'Bulk ticket distribution for guests and teams',
       'Unlimited event listings',
@@ -45,6 +45,10 @@ export type ProBilling = {
   available:Record<ProPlan,Record<BillingCycle,boolean>>;
   domain:'live'|'test';
   renewing:boolean;
-  registration:{available:boolean;state:'new'|'pending'|'failed'|'verified'};
+  registration:{available:boolean;state:OrganizerStatus;details:Organizer|null;note?:string|null};
+  badge:ProBadgeState|null;
+  administrator?:boolean;
+  history:{reference:string;amount:number;paid_at:string;reversed_at:string|null}[];
+  verification?:{mode:string;phase:string;deadline:string|null;status:string|null};
 };
 export const proReferencePrefix = 'outsyd-pro-';

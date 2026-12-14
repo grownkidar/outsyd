@@ -1,0 +1,54 @@
+# Outsyd Pro soft launch
+
+## What the build supports
+
+An existing Privy member submits an organizer application from Outsyd Pro. The form uses the member’s existing profile details and collects the organizer name, type and description, plus optional organizer email, website, social profile and evidence links. Individuals can use their personal name. A recorded organizer declaration accompanies submission.
+
+An authorized reviewer can approve, request information, reject, suspend or revoke an application. The review runs under a row lock and records who acted, the previous state, outcome and note. A submitted application can be revised when the reviewer requests more information. Active restrictions block workspace actions, public organizer pages, affected listings and new ticket reservations. Existing orders remain recorded.
+
+Free is available after approval and can create and edit drafts. Pending organizers can purchase Basic or Premium and use applicable paid workspace features. Organizer approval controls publishing, public profiles and checkmarks. Prices and recurring billing intervals use the existing Paystack plans. Profile shows the active plan and opens the Outsyd Pro workspace.
+
+## Payments and checkmarks
+
+- The checkout requires acknowledgement of the Early Access disclosure. The server stores its version and acceptance date against the checkout.
+- Paystack links, independent payment verification, webhook authentication, renewals, retries and the billing-management link are reused. Paid access is time-bounded. A subscriber can cancel auto-renewal in Paystack and choose another tier when the paid period ends. There is no mid-cycle proration flow.
+- Subscription history and downloadable receipts use verified payment records. Full processed refunds and resolved disputes with a confirmed reversed transaction reconcile paid access. Partial adjustments need the billing team’s review. Ticket proceeds and subscription payment records use separate tables.
+- The server derives the public checkmark from membership, approval, rollout state and identity evidence. Basic uses brand green **#95FF00** and Premium uses yellow **#FFF200**. Early Access badges are outlined and have an explicit identity-status label. Official badges are filled only after accepted live Prembly results. The card omits the badge in the compact Home shelf where the full label would crowd the event.
+- Catalog data can be cached. Badge eligibility, featured eligibility and organizer restrictions are checked against current data when the app serves the event.
+
+## Verification and review
+
+The default mode is **disabled**. Organizer onboarding and Paystack work in this mode without collecting a NIN, selfie or biometric data.
+
+The synthetic provider runs only outside a production build and only in the Paystack test domain when `VERIFICATION_MODE=simulation`. An approved paid test organizer can call `POST /api/promoter-identity` with a synthetic scenario. Use the returned reference to deliver a follow-up result to a pending case or replay a result. The simulation stores separate check outcomes and exercises success, invalid NIN, profile mismatch, face mismatch, liveness failure, pending, outages, timeout, insufficient balance, rate limiting, duplicate or delayed callbacks, technical errors and manual review. The technical scenarios return synthetic outcomes without external requests. A simulation case cannot grant an official checkmark.
+
+The rollout records its phase independently of provider mode. Once a live adapter is ready, the rollout action creates deadlines for eligible live Early Access members. Reminders come from the existing in-app feed. Pausing freezes badge deadlines, and resuming shifts eligible deadlines forward by the pause duration. Reviewers can extend individual deadlines with a reason. An expired provisional badge does not expire the membership. A valid new live verification can restore the correct badge. Identity revocation remains separate from organizer approval.
+
+Open `/admin/promoters` as an allowlisted Privy account to review applications, search by organizer and member information, filter by plan and status, see summary counts, and configure grace, reminders and attempt limits. Rollout controls require server-confirmed live readiness to launch or resume. Live readiness is currently disabled. The audit log is server-only.
+
+## Implementation map
+
+| Area | Files |
+| --- | --- |
+| Organizer and subscription endpoints | `app/api/pro-billing/route.ts`, `lib/server/promoter-registration.ts`, `lib/server/pro-billing.ts` |
+| Promoter screens and public badges | `app/promoters`, `app/pro-badge.tsx`, `app/event-card.tsx`, `app/events/[slug]/event-detail.tsx`, `app/p/[slug]/page.tsx` |
+| Admin and verification boundary | `app/admin/promoters`, `app/api/promoter-admin/route.ts`, `app/api/promoter-identity/route.ts`, `lib/server/promoter-identity.ts` |
+| Notifications and catalog | `lib/server/member-activity.ts`, `lib/server/db.ts`, `lib/server/storefront-catalog.ts` |
+| Schema and regressions | `supabase/migrations/20261214105511_promoter_soft_launch.sql`, `scripts/ticketing.test.mjs` |
+
+The migration extends the existing registration and subscription tables and adds organizer review history, identity cases, rollout settings and per-organizer deadlines. All new tables enable RLS. Application roles have no direct access. Server-only RPCs run as the caller and restrict execution to the service role. Privy token validation and explicit reviewer permissions protect the API. The organizer form accepts evidence links. It has no upload or field for NIN, selfies or biometric data.
+
+## Deployment checklist
+
+1. Review the migration and rehearse applying it in staging. Configure `OUTSYD_PROMOTER_ADMINS` as a comma-separated list of authorized Privy DIDs. Apply the reviewed migration before rolling out the app.
+2. Set `VERIFICATION_MODE=disabled`. Confirm that promoter review is staffed and organizer terms and privacy copy have been approved for launch.
+3. Configure the existing Paystack plan IDs, secret, webhook and HTTPS app URL. Test checkout, renewal, cancellation and full reversal in Paystack test mode. Confirm settlement and refund handling with the billing team before switching to live credentials.
+4. Once the business is approved by Prembly, confirm the available NIN, registry-photo matching, profile consistency and liveness products in the official documentation. Prefer provider-hosted capture where available, and review consent, privacy and retention before capture begins.
+5. Implement the documented sandbox and live adapters at the provider boundary. Add validated callback correlation, server-side confirmation, account and environment binding, and operational rate limits. Exercise pending cases, duplicate delivery and outages with the provider before enabling live readiness.
+6. Confirm the live service operationally before opening the rollout. Configure grace and reminder settings, then verify notification, deadline, pause, resume and badge behavior in staging. Keep billing operational during verification outages.
+
+## Verification limits
+
+Prembly sandbox and live API calls require provider onboarding, credentials and a validated integration. No provider calls or real financial transactions are part of the automated suite. The SQL suite exercises organizer approval, simulation isolation, deadline changes, suspension, checkout idempotency and full reversal reconciliation with fixtures. Hosted staging access and live account checks remain deployment gates.
+
+Sources [Prembly API reference](https://docs.prembly.com/api-reference) and [Paystack webhooks](https://paystack.com/docs/payments/webhooks/).

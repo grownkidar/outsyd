@@ -4,7 +4,7 @@ import { normalizeUsername,usernamePattern } from '@/lib/profile';
 import { authenticate } from '@/lib/server/auth';
 import { answer,db,RequestError } from '@/lib/server/db';
 import { requireActiveMember } from '@/lib/server/member-settings';
-import { attendeeExport,changeTeam,checkInPromoterTicket,distribute,eventTools,promoterDashboard,requestVerification,requirePro,saveDiscount,savePromoterEvent,savePromoterProfile } from '@/lib/server/promoter-workspace';
+import { attendeeExport,changeTeam,checkInPromoterTicket,distribute,eventTools,promoterDashboard,requirePro,saveDiscount,savePromoterEvent,savePromoterProfile } from '@/lib/server/promoter-workspace';
 import { uploadedWebp } from '@/lib/server/uploaded-image';
 import { createHash } from 'node:crypto';
 
@@ -18,7 +18,6 @@ const actions = z.discriminatedUnion('action',[
     code:z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{3,20}$/),percent:z.number().int().min(1).max(50),
     max_uses:z.number().int().min(1).max(10000),expires_at:z.iso.datetime().nullable(),active:z.boolean(),
   })}),
-  z.object({action:z.literal('verification')}),
   z.object({action:z.literal('distribution'),id:uuid,event:uuid,tier:uuid,people:z.array(username).min(1).max(20)
     .refine((values)=>new Set(values).size===values.length,'Enter each username once.')}),
   z.object({action:z.literal('check-in'),event:uuid,code:z.string().trim().max(420)}),
@@ -63,10 +62,10 @@ export function POST(request:Request) {
       case 'event': return savePromoterEvent(did,input.value);
       case 'team': await changeTeam(did,input.event,input.username,input.remove); break;
       case 'discount': await saveDiscount(did,input.event,input.value); break;
-      case 'verification': await requestVerification(did); break;
       case 'distribution': return distribute(did,input.id,input.event,input.tier,input.people);
       case 'check-in': return checkInPromoterTicket(did,input.event,input.code);
     }
     return {saved:true};
   });
 }
+

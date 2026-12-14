@@ -43,19 +43,20 @@ function publishedEvents(test = paystackTestMode()) {
 }
 
 type EventRow = Omit<Event,'ticket_types'> & {promoter_did:string|null;ticket_types:(Tier & {active:boolean})[]};
-type EventPromoter = {event_id:string;slug:string;name:string;verified:boolean;event_verified:boolean;premium:boolean;featured:boolean};
+type EventPromoter = {event_id:string;slug:string|null;name:string|null;badge:import('@/lib/organizer').ProBadgeState|null;premium:boolean;featured:boolean;restricted:boolean};
 
-async function catalogueEvents(rows:EventRow[]):Promise<Event[]> {
+export async function catalogueEvents(rows:EventRow[]):Promise<Event[]> {
   const ids = rows.filter(event=>event.promoter_did).map(event=>event.id);
   const links = new Map<string,EventPromoter>();
   if (ids.length) {
-    const {data,error} = await db().rpc('outsyd_public_promoter_events',{p_events:ids});
+    const {data,error} = await db().rpc('outsyd_public_promoter_events_v2',{p_events:ids});
     if (error) throw error;
     for (const item of data as EventPromoter[]) links.set(item.event_id,item);
   }
-  return rows.map(({promoter_did,...event})=>{
+  return rows.flatMap(({promoter_did,...event})=>{
     const item = links.get(event.id);
-    const promoter = item ? {slug:item.slug,name:item.name,verified:item.verified,eventVerified:item.event_verified,premium:item.premium} : undefined;
+    if (item?.restricted) return [];
+    const promoter = item?.slug && item.name ? {slug:item.slug,name:item.name,badge:item.badge,premium:item.premium} : undefined;
     return {...event,promoter,featured:event.featured || Boolean(item?.featured),
       max_tickets_per_user:promoter_did && !item?.premium ? 1 : event.max_tickets_per_user,
       ticket_types:event.ticket_types.filter(tier=>tier.active)};
@@ -65,31 +66,36 @@ async function catalogueEvents(rows:EventRow[]):Promise<Event[]> {
 export async function catalog(test = paystackTestMode()) {
   const {data,error} = await publishedEvents(test).gt('starts_at',new Date().toISOString()).order('starts_at');
   if (error) throw error;
-  return catalogueEvents(data);
+  return data as EventRow[];
 }
 
 export async function publishedEvent(slug:string,test = paystackTestMode()) {
   const {data,error} = await publishedEvents(test).eq('slug',slug).maybeSingle();
   if (error) throw error;
-  return data ? (await catalogueEvents([data]))[0] : null;
+  return data as EventRow|null;
 }
 
 export async function publicPromoter(slug:string) {
   const test = paystackTestMode();
   const database = db();
-  const {data:profile,error} = await database.from('promoter_profiles').select('privy_did,name,city,bio,verified_at')
+  const {data:profile,error} = await database.from('promoter_profiles').select('privy_did,name,city,bio')
     .eq('is_public',true)
     .eq('slug',slug).maybeSingle();
   if (error) throw error;
   if (!profile) return null;
-  const [list,membership] = await Promise.all([
+  const domain = test ? 'test' : 'live';
+  const [list,membership,approval,badge] = await Promise.all([
     publishedEvents(test).eq('promoter_did',profile.privy_did).eq('is_test',test).gt('starts_at',new Date().toISOString()).order('starts_at'),
-    database.rpc('outsyd_pro_plan',{p_did:profile.privy_did,p_domain:test ? 'test' : 'live'}),
+    database.rpc('outsyd_pro_plan',{p_did:profile.privy_did,p_domain:domain}),
+    database.rpc('outsyd_organizer_approved',{p_did:profile.privy_did,p_domain:domain}),
+    database.rpc('outsyd_promoter_badge',{p_did:profile.privy_did,p_domain:domain}),
   ]);
   if (list.error) throw list.error;
   if (membership.error) throw membership.error;
-  if (!membership.data && !list.data.length) return null;
-  return {name:profile.name,city:profile.city,bio:profile.bio,verified:Boolean(profile.verified_at && membership.data==='premium'),events:await catalogueEvents(list.data)};
+  if (approval.error) throw approval.error;
+  if (badge.error) throw badge.error;
+  if (!approval.data || (!membership.data && !list.data.length)) return null;
+  return {name:profile.name,city:profile.city,bio:profile.bio,badge:badge.data,events:await catalogueEvents(list.data)};
 }
 
 export async function getOrder(id: string, did?: string): Promise<Order | null> {

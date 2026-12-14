@@ -3,15 +3,15 @@ import { authenticate } from '@/lib/server/auth';
 import { answer,RequestError } from '@/lib/server/db';
 import { requireActiveMember } from '@/lib/server/member-settings';
 import { manageProBilling,proDomain,proStatus,startProCheckout,verifyProCheckout } from '@/lib/server/pro-billing';
-import { activateFree,startPromoterRegistration } from '@/lib/server/promoter-registration';
+import { submitOrganizer } from '@/lib/server/promoter-registration';
+import { earlyAccessDisclosure,organizerSchema,organizerTermsVersion } from '@/lib/organizer';
 import { proReferencePrefix } from '@/lib/pro-plans';
 
 const actions = z.discriminatedUnion('action',[
-  z.object({action:z.literal('checkout'),plan:z.enum(['basic','premium']),cycle:z.enum(['monthly','annually'])}),
+  z.object({action:z.literal('checkout'),plan:z.enum(['basic','premium']),cycle:z.enum(['monthly','annually']),disclosure:z.literal(earlyAccessDisclosure)}),
   z.object({action:z.literal('verify'),reference:z.string().refine((value)=>value.startsWith(proReferencePrefix) && z.uuid().safeParse(value.slice(proReferencePrefix.length)).success)}),
   z.object({action:z.literal('manage')}),
-  z.object({action:z.literal('free')}),
-  z.object({action:z.literal('register'),consent:z.literal(true)}),
+  z.object({action:z.literal('register'),terms:z.literal(organizerTermsVersion),organizer:organizerSchema}),
 ]);
 
 export function GET(request:Request) {
@@ -31,9 +31,8 @@ export function POST(request:Request) {
     const input = parsed.data;
     if (input.action==='checkout') return startProCheckout(did,input.plan,input.cycle);
     if (input.action==='manage') return manageProBilling(did);
-    if (input.action==='register') return startPromoterRegistration(did,proDomain());
-    if (input.action==='free') {
-      await activateFree(did,proDomain());
+    if (input.action==='register') {
+      await submitOrganizer(did,proDomain(),input.organizer);
       return proStatus(did);
     }
     const status = await verifyProCheckout(input.reference.slice(proReferencePrefix.length),did);

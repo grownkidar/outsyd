@@ -264,3 +264,14 @@
   .pro-page{padding-block:calc(12px + env(safe-area-inset-top,0px)) 28px;gap:14px}
   .pro-plan-grid{grid-template-columns:1fr}
 }
+
+.pro-badge{display:inline-flex;width:fit-content;align-items:center;gap:6px;color:var(--text);font-weight:650;font-size:.76rem;line-height:1.25}
+.pro-badge svg{flex:none;color:var(--lime)}
+.pro-badge[data-tier="premium"] svg{color:var(--saved)}
+.pro-badge[data-verified="true"] svg{fill:currentColor}
+.pro-badge[data-verified="true"] svg path:last-child{stroke:#101500}
+:root[data-theme="light"] .pro-badge svg{color:#367200}
+:root[data-theme="light"] .pro-badge[data-tier="premium"] svg{color:#786100}
+.event-organizer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-block:8px}
+.pro-payment-history{display:grid;gap:6px;padding-inline-start:1.25rem;margin-block:10px}
+.pro-payment-history span{overflow-wrap:anywhere}

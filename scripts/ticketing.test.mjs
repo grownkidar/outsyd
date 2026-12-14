@@ -34,9 +34,12 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
       venue:'Event hall',city:'Lagos',category:'Music',image_url:'/assets/hero.jpg',published:true,max_tickets_per_user:1};
     const tickets = JSON.stringify([{name:'Regular',price_kobo:10000,capacity:5,eth_wei:null,active:true}]);
     const save = (did,details,id=null,tiers=tickets)=>sql.query('select outsyd_save_promoter_event($1,\'test\',$2,$3,$4) as id',[did,id,details,tiers]);
-    const register = (did,free=false)=>sql.query(`
-      insert into promoter_registrations (privy_did,domain,attempt_id,verified_at,free_activated_at)
-      values ($1,'test',$2,now(),case when $3 then now() end)`,[did,randomUUID(),free]);
+    const register = (did,slug)=>sql.query(
+      "select outsyd_submit_organizer($1,'test',$2,'Lagos',$3)",
+      [did,slug,{name:slug,description:'An organizer description for testing.'}]);
+    const review = (did,status,actor='did:privy:admin')=>sql.query(
+      "select outsyd_review_organizer($1,$2,'test',$3,'Test review')",[actor,did,status]);
+    const badge = async did=>(await sql.query("select outsyd_promoter_badge($1,'test') as badge",[did])).rows[0].badge;
     await sql.exec('set role service_role');
     assert.equal((await reserve(basicCheckout,basic,'basic',500000)).rows[0].id,basicCheckout);
     assert.equal((await reserve(randomUUID(),basic,'basic',500000)).rows[0].id,basicCheckout);
@@ -48,10 +51,19 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
     assert.equal(await entitlement(basic),'basic');
     assert.equal(await entitlement(basic,'live'),null);
     await assert.rejects(save(basic,eventDetails),/active Pro plan/);
-    await register(basic,true);
-    await register(premium);
+    await register(basic,'basic');
+    await assert.rejects(save(basic,eventDetails),/Organizer approval is required/);
+    assert.equal(await badge(basic),null);
+    await assert.rejects(review(basic,'approved',basic),/Another reviewer/);
+    await review(basic,'approved');
+    assert.equal(await badge(basic),'early_access_basic');
+    await register(premium,'premium');
+    await review(premium,'approved');
     const free = 'did:privy:free';
-    await register(free,true);
+    await register(free,'free_user');
+    await assert.rejects(save(free,{...eventDetails,published:false},null,'[]'),/active Pro plan/);
+    await review(free,'approved');
+    assert.equal(await badge(free),null);
     const workspacePlan = async (did,domain='test')=>(await sql.query('select outsyd_promoter_plan($1,$2) as plan',[did,domain])).rows[0].plan;
     assert.equal(await workspacePlan(basic),'basic');
     assert.equal(await workspacePlan(free),'free');
@@ -63,15 +75,21 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
     await assert.rejects(save(free,draft,freeEvent),/drafts only/);
     assert.deepEqual((await sql.query('select published,title from events where id=$1',[freeEvent])).rows,[{published:false,title:'Updated draft'}]);
     assert.deepEqual((await sql.query('select * from ticket_types where event_id=$1',[freeEvent])).rows,[]);
-    assert.equal((await sql.query('select is_public from promoter_profiles where privy_did=$1',[free])).rows[0].is_public,false);
     assert.equal((await sql.query("select * from outsyd_promoter_metrics($1,'test')",[free])).rows.length,0);
-    await sql.query(`insert into promoter_profiles (privy_did,slug,name,city) values ($1,'basic','Basic promoter','Lagos'),($2,'premium','Premium promoter','Lagos')`,[basic,premium]);
     await assert.rejects(save(basic,{...eventDetails,max_tickets_per_user:2}),/requires Premium/);
     await assert.rejects(save(basic,{...eventDetails,promoter_featured:true}),/requires Premium/);
     const basicEvent = (await save(basic,{...eventDetails,slug:'basic-event'})).rows[0].id;
     await reserve(premiumCheckout,premium,'premium',1000000);
     assert.equal((await pay(premiumCheckout,'outsyd-pro-'+premiumCheckout,1000000,31,'SUB_test')).rows[0].paid,true);
     assert.equal(await entitlement(premium),'premium');
+    assert.equal(await badge(premium),'early_access_premium');
+    const simulated = {status:'verified',nin_verified:true,profile_matched:true,face_matched:true,liveness_verified:true};
+    const syntheticReference = randomUUID();
+    const simulate = did=>sql.query('select outsyd_apply_identity_simulation($1,$2,$3) as status',[did,syntheticReference,simulated]);
+    assert.equal((await simulate(premium)).rows[0].status,'verified');
+    assert.equal((await simulate(premium)).rows[0].status,'verified');
+    await assert.rejects(simulate(basic),/could not be found/);
+    assert.equal(await badge(premium),'early_access_premium');
     await assert.rejects(save(premium,eventDetails,basicEvent),/Event not found/);
     const premiumEvent = (await save(premium,{...eventDetails,max_tickets_per_user:4,promoter_featured:true})).rows[0].id;
     const {rows:[offer]} = await sql.query('select id from ticket_types where event_id=$1',[premiumEvent]);
@@ -100,6 +118,34 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
     const {rows:[membership]} = await sql.query('select paid_until from pro_memberships where privy_did=$1',[premium]);
     assert.ok(Date.parse(membership.paid_until) < Date.now()+61*86400000);
     assert.equal((await sql.query('select count(*)::int as total from pro_payments')).rows[0].total,3);
+    await sql.query("select outsyd_reverse_pro_charge('renewal-test','test')");
+    const {rows:[restored]} = await sql.query('select paid_until from pro_memberships where privy_did=$1',[premium]);
+    assert.ok(Date.parse(restored.paid_until)<Date.now()+32*86400000);
+    await review(premium,'suspended');
+    assert.equal(await badge(premium),null);
+    assert.equal(await entitlement(premium),'premium');
+    assert.equal((await sql.query('select restricted from outsyd_public_promoter_events_v2(array[$1]::uuid[])',[premiumEvent])).rows[0].restricted,true);
+    await assert.rejects(book(randomUUID(),basic),/Ticket sales are unavailable/);
+    await review(premium,'approved');
+    assert.equal(await badge(premium),'early_access_premium');
+    assert.ok((await sql.query("select * from outsyd_pro_notices($1,'test')",[premium])).rows.some(row=>row.title==='Outsyd Pro is active'));
+    await assert.rejects(sql.query("select outsyd_control_verification_rollout('did:privy:admin','launch',false)"),/Live verification must be ready/);
+    const liveId = randomUUID();
+    await sql.query("select outsyd_submit_organizer($1,'live','basic','Lagos',$2)",[basic,{name:'Basic',description:'Organizer fixture for rollout tests.'}]);
+    await sql.query("select outsyd_review_organizer('did:privy:admin',$1,'live','approved','Test review')",[basic]);
+    await sql.query("select outsyd_reserve_pro_checkout($1,$2,'basic','monthly','PLN_live','live','basic@example.com',500000)",[liveId,basic]);
+    await pay(liveId,'outsyd-pro-'+liveId,500000);
+    const liveBadge = () => sql.query("select outsyd_promoter_badge($1,'live') as badge",[basic]).then(({rows})=>rows[0].badge);
+    assert.equal(await liveBadge(),'early_access_basic');
+    await sql.query("select outsyd_control_verification_rollout('did:privy:admin','launch',true)");
+    assert.equal(await liveBadge(),'early_access_basic');
+    await sql.query("update promoter_verification_deadlines set deadline=now()-interval '1 second' where privy_did=$1",[basic]);
+    assert.equal(await liveBadge(),null);
+    assert.equal(await entitlement(basic,'live'),'basic');
+    await sql.query("select outsyd_extend_verification_deadline('did:privy:admin',$1,7,'Provider delay')",[basic]);
+    assert.equal(await liveBadge(),'early_access_basic');
+    await sql.query("select outsyd_control_verification_rollout('did:privy:admin','pause',false)");
+    await sql.query("select outsyd_control_verification_rollout('did:privy:admin','resume',true)");
     await sql.query("update pro_memberships set paid_until=now()-interval '1 second' where privy_did=$1",[premium]);
     assert.equal(await entitlement(premium),null);
     await assert.rejects(checkin(staff,premiumEvent),/unavailable for this account/);

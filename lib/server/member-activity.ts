@@ -6,15 +6,19 @@ import { memberOrders } from './member-orders';
 import { readMemberSettings } from './member-settings';
 import { getProfile } from './profiles';
 import { storefrontCatalog } from './storefront-catalog';
+import { db } from './db';
+import { hasHostedDatabase } from './mode';
+import { proDomain } from './pro-billing';
 
 export async function memberActivity(did:string):Promise<Activity> {
   const {preferences,readThrough,deactivated} = await readMemberSettings(did);
   if (deactivated) return {...emptyActivity,preferences,deactivated};
-  const [orders,offers,canFulfill,eventCatalog,profile] = await Promise.all([
+  const [orders,offers,canFulfill,eventCatalog,profile,proNotices] = await Promise.all([
     memberOrders(did),memberCollectibles(did),canFulfillCollectibles(did),
     preferences.eventNews ? storefrontCatalog() : Promise.resolve(null),
     preferences.eventNews && (preferences.localEventsOnly || preferences.interestsOnly)
       ? getProfile(did,{includeAvatar:false}) : Promise.resolve(null),
+    hasHostedDatabase() ? db().rpc('outsyd_pro_notices',{p_did:did,p_domain:proDomain()}) : null,
   ]);
   const notices = new Map<string,Notice>();
   const now = Date.now();
@@ -23,6 +27,11 @@ export async function memberActivity(did:string):Promise<Activity> {
     const timestamp = Date.parse(notice.date);
     if (!Number.isFinite(timestamp) || timestamp < since || timestamp > now) return;
     notices.set(notice.id,{...notice,unread:!readThrough || timestamp > Date.parse(readThrough)});
+  }
+  for (const notice of proNotices?.data ?? []) {
+    if (!notice.id.startsWith('pro-payment:') || preferences.payments) {
+      add({...notice,kind:notice.id.startsWith('pro-payment:') ? 'payment' : 'ticket',href:'/promoters'});
+    }
   }
 
   for (const item of eventCatalog?.events ?? []) {

@@ -5,12 +5,13 @@ import { Check } from 'lucide-react';
 import { money } from '@/lib/catalog';
 import { freeProPlan,proPlans,proPrice,type BillingCycle,type ProPlan } from '@/lib/pro-plans';
 
-export function PromoterPlans({available,pending,busy,freeBusy,freeActive,onFree,onSubscribe}:{
+export function PromoterPlans({available,pending,busy,approved,freeActive,onSubscribe}:{
   available:Record<ProPlan,Record<BillingCycle,boolean>>;pending:{plan:ProPlan;cycle:BillingCycle}|null;
   busy:boolean;onSubscribe:(plan:ProPlan,cycle:BillingCycle)=>void;
-  freeBusy:boolean;freeActive:boolean;onFree:()=>void;
+  approved:boolean;freeActive:boolean;
 }) {
   const [selection,setCycle] = useState<BillingCycle>('monthly');
+  const [accepted,setAccepted] = useState(false);
   const cycle = pending?.cycle ?? selection;
   const unit = cycle === 'annually' ? 'year' : 'month';
 
@@ -27,9 +28,12 @@ export function PromoterPlans({available,pending,busy,freeBusy,freeActive,onFree
     <article className="pro-plan pro-free-plan">
       <div><h3>Outsyd Pro {freeProPlan.name}</h3><p>{freeProPlan.benefits[0]}</p></div>
       <strong className="pro-free-price">{money(0)}</strong>
-      {freeActive ? <span className="pro-active">Active</span>
-        : <button className="button secondary" type="button" disabled={freeBusy} onClick={onFree}>Activate Free</button>}
+      {freeActive ? <span className="pro-active">Active</span> : <span>{approved ? 'Included' : 'Available after approval'}</span>}
     </article>
+    <div className="profile-panel pro-panel stack">
+      <p>Paid features activate after Paystack confirms payment. Organizer approval unlocks publishing and the Early Access checkmark. Official NIN and facial verification is coming later and will be required to retain your checkmark.</p>
+      <label className="choice"><input type="checkbox" checked={accepted} onChange={event=>setAccepted(event.target.checked)}/> I understand the Early Access terms.</label>
+    </div>
     {!available.basic[cycle] && !available.premium[cycle] && <p className="notice">Subscription checkout will be available once Paystack is connected.</p>}
     <div className="pro-plan-grid">
       {proPlans.map((plan)=><article key={plan.id} className="pro-plan" data-plan={plan.id}>
@@ -50,7 +54,7 @@ export function PromoterPlans({available,pending,busy,freeBusy,freeActive,onFree
           </div>
           <p className="pro-plan-price"><strong>{money(proPrice(plan.monthlyKobo,cycle))}</strong><span> / {unit}</span></p>
           <button className={'button '+(plan.id === 'premium' ? 'primary' : 'secondary')} type="button"
-            disabled={busy || !available[plan.id][cycle] || Boolean(pending && pending.plan!==plan.id)} onClick={()=>onSubscribe(plan.id,cycle)}>
+            disabled={!accepted || busy || !available[plan.id][cycle] || Boolean(pending && pending.plan!==plan.id)} onClick={()=>onSubscribe(plan.id,cycle)}>
             {pending?.plan===plan.id ? 'Resume checkout' : 'Subscribe to '+plan.name}
           </button>
           <p className="pro-plan-headline">{plan.headline}</p>

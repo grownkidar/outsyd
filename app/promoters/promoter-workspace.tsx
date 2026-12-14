@@ -2,7 +2,7 @@
 
 import { useEffect,useRef,useState,type FormEvent } from 'react';
 import Link from 'next/link';
-import { BadgeCheck,CalendarDays,Plus,ScanLine } from 'lucide-react';
+import { CalendarDays,Plus,ScanLine } from 'lucide-react';
 import { formatEther,parseEther } from 'viem';
 import { eventDate,eventHref,money } from '@/lib/catalog';
 import type { PromoterDashboard,PromoterEvent,PromoterEventInput,PromoterProfile } from '@/lib/promoter';
@@ -24,7 +24,7 @@ export function lagosTime(value:string) {
   return new Date(value+'+01:00').toISOString();
 }
 
-function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|null;premium:boolean;free:boolean;onSubmit:(value:PromoterEventInput)=>Promise<void>;cancel:()=>void}) {
+function EventEditor({event,premium,free,approved,onSubmit,cancel}:{event:PromoterEvent|null;premium:boolean;free:boolean;approved:boolean;onSubmit:(value:PromoterEventInput)=>Promise<void>;cancel:()=>void}) {
   const {api} = useAccount();
   const [category,setCategory] = useState(event?.category ?? categories[0]);
   const [rows,setRows] = useState<Tier[]>(()=>free ? [] : event?.ticket_types.length
@@ -94,7 +94,7 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
       </fieldset>}
       {error && <p className="danger pro-wide" role="alert">{error}</p>}
       <div className="pro-actions pro-wide">
-        {!free && <button className="button primary" type="submit" name="publish" value="yes" disabled={busy}>{busy ? 'Saving…' : event?.published ? 'Save event' : 'Publish event'}</button>}
+        {!free && approved && <button className="button primary" type="submit" name="publish" value="yes" disabled={busy}>{busy ? 'Saving…' : event?.published ? 'Save event' : 'Publish event'}</button>}
         <button className={'button '+(free ? 'primary' : 'secondary')} type="submit" name="publish" value="no" disabled={busy}>{busy && free ? 'Saving…' : event?.published ? 'Move to draft' : 'Save draft'}</button>
         <button className="plain" type="button" onClick={cancel}>Cancel</button>
       </div>
@@ -102,7 +102,7 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
   </section>;
 }
 
-function PublicProfile({profile,save,premium,verify}:{profile:PromoterProfile|null;save:(value:object)=>Promise<void>;premium:boolean;verify:()=>Promise<void>}) {
+function PublicProfile({profile,save}:{profile:PromoterProfile|null;save:(value:object)=>Promise<void>}) {
   const [status,setStatus] = useState('');
   const [error,setError] = useState('');
   const [busy,setBusy] = useState(false);
@@ -125,9 +125,6 @@ function PublicProfile({profile,save,premium,verify}:{profile:PromoterProfile|nu
       <label className="field pro-wide">Bio<textarea name="bio" maxLength={500} rows={3} defaultValue={profile?.bio}/></label>
       <div className="pro-actions pro-wide">
         <button className="button primary" disabled={busy}>Save profile</button>
-        {premium && profile && (profile.verified_at ? <span><BadgeCheck size={18}/> Verified promoter</span>
-          : profile.verification_requested_at ? <span className="muted">Verification in review</span>
-          : <button type="button" className="button secondary" disabled={busy} onClick={()=>void run(verify,'Verification requested.')}>Request verification</button>)}
       </div>
     </form>
     {error && <p className="danger" role="alert">{error}</p>}
@@ -135,7 +132,7 @@ function PublicProfile({profile,save,premium,verify}:{profile:PromoterProfile|nu
   </section>;
 }
 
-export function PromoterWorkspace({access,test,onManage,onUpgrade,managing}:{access:NonNullable<ProAccess>;test:boolean;onManage:()=>void;onUpgrade:()=>void;managing:boolean}) {
+export function PromoterWorkspace({access,approved,test,onManage,onUpgrade,managing}:{access:NonNullable<ProAccess>;approved:boolean;test:boolean;onManage:()=>void;onUpgrade:()=>void;managing:boolean}) {
   const {api,accountId} = useAccount();
   const [tab,setTab] = useState<'events'|'profile'|'analytics'>('events');
   const [editing,setEditing] = useState<PromoterEvent|null|undefined>();
@@ -168,39 +165,40 @@ export function PromoterWorkspace({access,test,onManage,onUpgrade,managing}:{acc
     <header className="pro-workspace-header">
       <div><p className="pro-plan-status">{plan?.name} <span className="pro-active">Active</span>{test ? ' · Test workspace' : ''}</p><h2>Promoter workspace</h2>
       {access.plan!=='free' && <p className="muted">{access.cycle==='monthly' ? 'Monthly' : 'Annual'} plan · Access through {new Intl.DateTimeFormat('en-NG',{dateStyle:'long',timeZone:'Africa/Lagos'}).format(new Date(access.paidUntil))}</p>}</div>
-      <button type="button" className="button secondary" onClick={free ? onUpgrade : onManage} disabled={managing}>{free ? 'View paid plans' : managing ? 'Opening Paystack…' : 'Manage subscription'}</button>
+      <div className="pro-actions">
+        <button type="button" className="button secondary" onClick={onUpgrade}>{free ? 'View paid plans' : 'Change plan'}</button>
+        {!free && <button type="button" className="button secondary" onClick={onManage} disabled={managing}>{managing ? 'Opening Paystack…' : 'Manage subscription'}</button>}
+      </div>
     </header>
     {!free && <nav className="pro-tabs" aria-label="Promoter workspace">
       <button type="button" aria-pressed={tab==='events'} onClick={()=>setTab('events')}>Events</button>
-      <button type="button" aria-pressed={tab==='profile'} onClick={()=>setTab('profile')}>Promoter profile</button>
+      {approved && <button type="button" aria-pressed={tab==='profile'} onClick={()=>setTab('profile')}>Promoter profile</button>}
       {premium && <button type="button" aria-pressed={tab==='analytics'} onClick={()=>setTab('analytics')}>Analytics</button>}
       <Link href={'/contact-support?topic='+access.plan+(premium ? '-priority' : '-promoter')}>{premium ? 'Priority support' : 'Support'}</Link>
     </nav>}
     {error && <div className="pro-billing-message" role="alert"><p>{error}</p><button className="plain" onClick={reload}>Retry</button></div>}
     {!data && !error && <PageSkeleton variant="promoters"/>}
-    {!free && data && tab==='profile' && <PublicProfile profile={data.profile} premium={premium} save={async value=>{await action({action:'profile',value});reload();}}
-      verify={async()=>{await action({action:'verification'});reload();}}/>}
+    {!free && approved && data && tab==='profile' && <PublicProfile profile={data.profile} save={async value=>{await action({action:'profile',value});reload();}}/>}
     {!free && data && totals && tab!=='profile' && <div className="pro-overview">
       <div><span>Tickets sold</span><strong>{totals.sold.toLocaleString()}</strong></div>
       <div><span>NGN sales</span><strong>{money(totals.revenue)}</strong></div>
       <div><span>Checked in</span><strong>{totals.checkedIn.toLocaleString()}</strong></div>
     </div>}
     {data && tab==='events' && <>
-      <div ref={editor}>{editing!==undefined && <EventEditor key={editing?.id ?? 'new'} event={editing} premium={premium} free={free} cancel={()=>setEditing(undefined)}
+      <div ref={editor}>{editing!==undefined && <EventEditor key={editing?.id ?? 'new'} event={editing} premium={premium} free={free} approved={approved} cancel={()=>setEditing(undefined)}
         onSubmit={async value=>{await action({action:'event',value});setEditing(undefined);reload();}}/>}</div>
       <section className="profile-panel pro-panel">
         <div className="pro-heading"><h2>Your events</h2>
-          {free || data.profile ? <button className="button primary" onClick={()=>setEditing(null)}><Plus size={18}/> Create event</button>
-            : <button className="button primary" onClick={()=>setTab('profile')}>Set up promoter profile</button>}
+          <button className="button primary" onClick={()=>setEditing(null)}><Plus size={18}/> Create event</button>
         </div>
         {free && <p className="muted">Create drafts here. A paid plan unlocks publishing and ticket sales.</p>}
         {!free && !premium && <p className="muted">Basic includes up to five upcoming published events and one ticket per buyer per event.</p>}
-        {data.events.length===0 && <div className="pro-empty"><CalendarDays size={24}/><p>{free || data.profile ? 'No events yet.' : 'Add your public promoter details before creating an event.'}</p></div>}
+        {data.events.length===0 && <div className="pro-empty"><CalendarDays size={24}/><p>No events yet.</p></div>}
         <div className="pro-event-list">{data.events.map(item=>{
           const metric = data.metrics.find(row=>row.event_id===item.id);
           return <article className="pro-event-row" key={item.id}>
             <img src={item.image_url} alt="" width={80} height={64}/>
-            <div><h3>{item.title} {item.promoter_verified_at && premium && <BadgeCheck size={17} aria-label="Verified event"/>}</h3>
+            <div><h3>{item.title}</h3>
               <p className="muted">{eventDate(item.starts_at)} · {item.city} · {item.published ? 'Published' : 'Draft'}</p>
               {!free && <p className="muted">{metric?.sold ?? 0} sold · {metric?.checked_in ?? 0} checked in</p>}</div>
             <div className="pro-actions">
@@ -239,3 +237,4 @@ export function PromoterWorkspace({access,test,onManage,onUpgrade,managing}:{acc
     </section>}
   </div>;
 }
+
