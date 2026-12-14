@@ -2,11 +2,12 @@
 
 import { useEffect,useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { ArrowLeft,CalendarDays,Star } from 'lucide-react';
+import { useRouter,useSearchParams } from 'next/navigation';
+import { ArrowLeft,CalendarDays } from 'lucide-react';
 import { VenueIcon } from '../../venue-icon';
 import { ProBadge } from '../../pro-badge';
-import { eventDate,eventHref,money,type CheckoutAvailability,type Event } from '@/lib/catalog';
+import { Avatar } from '../../avatar';
+import { eventDate,eventHref,money,promoterProfileHref,type CheckoutAvailability,type Event } from '@/lib/catalog';
 import { useActivity } from '../../activity';
 import { hasPrivy } from '../../account';
 import { AuthEntry } from '../../auth-entry';
@@ -14,6 +15,7 @@ import Checkout,{ TicketOptions } from '../../checkout';
 import { DesktopRail } from '../../desktop-rail';
 import { SaveEvent } from '../../event-card';
 import { useSavedEvents } from '../../saved-events';
+import { EventRating } from './event-rating';
 
 export function EventDetail({event,demo,salesOpen,availability,initialTier,initialQuantity,backHref}:{
   event:Event;demo:boolean;salesOpen:boolean;availability:CheckoutAvailability;initialTier?:string;initialQuantity:number;backHref:string;
@@ -23,6 +25,8 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
   const {savedIds,toggleSaved} = useSavedEvents();
   const {refresh} = useActivity();
   const router = useRouter();
+  const search = useSearchParams().toString();
+  const eventPageHref = eventHref(event.slug)+(search ? '?'+search : '');
   const tier = event.ticket_types.find((item)=>item.id === selected) ?? event.ticket_types[0];
   const price = event.sandbox ? 'Free' : tier
     ? (event.ticket_types.length > 1 ? 'From ' : '')+money(Math.min(...event.ticket_types.map((item)=>item.price_kobo))) : '';
@@ -63,8 +67,10 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
             </div>
             <p className="event-subtitle">{event.category}{event.is_test || event.sandbox ? ' · Test event' : ''}</p>
             {event.promoter && <div className="event-promoter-details">
-              <Link className="plain event-promoter" href={'/p/'+event.promoter.slug}>{event.promoter.name}</Link>
-              {!event.promoter_free_listing && <ProBadge state={event.promoter.badge}/>}
+              <Link className="plain event-promoter" href={promoterProfileHref(event.promoter.slug,eventPageHref)}>
+                <Avatar image={event.promoter.avatar} size={33}/>
+                <span>{event.promoter.name}</span><ProBadge state={event.promoter.badge} compact/>
+              </Link>
             </div>}
             <dl className="event-facts">
               <div><dt><CalendarDays size={17} aria-hidden="true"/> Date and time</dt>
@@ -74,11 +80,10 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
             {event.description.trim() && <section className="event-description" aria-labelledby="event-description-heading">
               <div className="event-description-heading">
                 <h2 id="event-description-heading">About this event</h2>
-                {!event.promoter_free_listing && <EventRating rating={event.rating}/>}
               </div>
               <p>{event.description}</p>
             </section>}
-            {!event.description.trim() && !event.promoter_free_listing && <EventRating rating={event.rating}/>}
+            {!event.promoter_free_listing && <EventRating event={event} interactive={!demo} returnTo={eventPageHref}/>}
           </article>
           <section className="event-tickets profile-panel stack" id="event-tickets" tabIndex={-1} aria-labelledby="event-tickets-heading">
             <h2 id="event-tickets-heading">Tickets</h2>
@@ -96,12 +101,4 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
     {authQuantity && tier && <AuthEntry close={()=>setAuthQuantity(null)} returnTo={eventHref(event.slug,tier.id,authQuantity,backHref)}
       context={'Sign in or create an account to get tickets for '+event.title+'.'}/>}
   </>;
-}
-
-function EventRating({rating}:{rating?:number|null}) {
-  return <div className="event-rating" aria-label={rating == null ? 'No ratings yet' : `${rating} out of 5 stars`}>
-    <span className="event-stars" aria-hidden="true">{Array.from({length:5},(_,index)=><Star key={index} size={14}
-      fill={rating != null && rating>=index+1 ? 'currentColor' : 'none'}/>)}</span>
-    <span aria-hidden="true">{rating == null ? 'No ratings yet' : rating.toFixed(1)}</span>
-  </div>;
 }

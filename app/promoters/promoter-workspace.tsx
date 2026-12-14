@@ -2,19 +2,23 @@
 
 import { useEffect,useRef,useState,type FormEvent } from 'react';
 import Link from 'next/link';
-import { CalendarDays,Plus,ScanLine } from 'lucide-react';
+import { CalendarDays,Camera,Plus,ScanLine } from 'lucide-react';
 import { formatEther,parseEther } from 'viem';
-import { eventDate,eventHref,money } from '@/lib/catalog';
-import type { PromoterDashboard,PromoterEvent,PromoterEventInput,PromoterProfile } from '@/lib/promoter';
+import { eventDate,eventHref,money,promoterProfileHref } from '@/lib/catalog';
+import { isStandardTicketTier,maxPromoterTicketTiers,maxTicketTierNameLength,standardTicketTiers,
+  type PromoterDashboard,type PromoterEvent,type PromoterEventInput,type PromoterProfile } from '@/lib/promoter';
+import type { Organizer } from '@/lib/organizer';
 import { freeProPlan,freeTicketLimitKobo,proPlans,type ProAccess } from '@/lib/pro-plans';
 import { useAccount } from '../account';
+import { Avatar } from '../avatar';
 import { PageSkeleton } from '../page-skeleton';
 import { PremiumEventTools } from './premium-event-tools';
+import { OrganizerFields } from './organizer-form';
 
 export type PromoterAction = <T=unknown>(body:object)=>Promise<T>;
 type Tier = PromoterEventInput['ticket_types'][number];
+type EditorTier = Tier & {key:string;custom:boolean;saved:boolean};
 const categories = ['Music','Nightlife','Culture','Community','Tech','Fitness','Food','Other'];
-const tiers = ['Regular','VIP','VVIP','Table'] as const;
 const emptyTier:Tier = {name:'Regular',price_kobo:5000,capacity:50,eth_wei:null,active:true};
 
 export function lagosInput(value?:string|null) {
@@ -27,11 +31,24 @@ export function lagosTime(value:string) {
 function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|null;premium:boolean;free:boolean;onSubmit:(value:PromoterEventInput)=>Promise<void>;cancel:()=>void}) {
   const {api} = useAccount();
   const [category,setCategory] = useState(event?.category ?? categories[0]);
-  const [rows,setRows] = useState<Tier[]>(()=>event?.ticket_types.length
-    ? event.ticket_types.map(({name,price_kobo,capacity,eth_wei,active})=>({name,price_kobo,capacity,eth_wei,active})) : [emptyTier]);
+  const [rows,setRows] = useState<EditorTier[]>(()=>event?.ticket_types.length
+    ? event.ticket_types.map(({id,...tier})=>({...tier,key:id,custom:!isStandardTicketTier(tier.name),saved:true}))
+    : [{...emptyTier,key:'preset-Regular',custom:false,saved:false}]);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
-  const nextTier = tiers.find(name=>!rows.some(row=>row.name===name) && (name!=='Table' || category==='Nightlife'));
+  const nextCustomTier = useRef(0);
+  const nextTier = standardTicketTiers.find(name=>!rows.some(row=>!row.custom && row.name===name) && (name!=='Table' || category==='Nightlife'));
+  const hasRoom = rows.length<maxPromoterTicketTiers;
+
+  function updateTier(key:string,fields:Partial<Tier>) {
+    setRows(items=>items.map(item=>item.key===key ? {...item,...fields} : item));
+  }
+
+  function addCustomTier() {
+    const key = 'custom-'+nextCustomTier.current++;
+    setRows(items=>[...items,{...emptyTier,key,name:'',custom:true,saved:false}]);
+  }
+
   async function save(form:FormEvent<HTMLFormElement>) {
     form.preventDefault();
     const fields = new FormData(form.currentTarget,form.nativeEvent instanceof SubmitEvent ? form.nativeEvent.submitter : undefined);
@@ -40,11 +57,21 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
     setError('');
     try {
       const ticketTypes = rows.map(row=>{
-        const price = free ? '' : value('eth-'+row.name).trim();
+        const name = row.name.trim();
+        if (row.custom && !row.saved && standardTicketTiers.some(tier=>tier.toLowerCase()===name.toLowerCase())) {
+          throw new Error('Use the preset button to add '+name+'. Choose a different name for your custom tier.');
+        }
+        const {price_kobo,capacity,active} = row;
+        if (row.custom && !premium) return {name,price_kobo,capacity,active:!free && active,eth_wei:row.eth_wei};
+        const price = free ? '' : value('eth-'+row.key).trim();
         const wei = price ? parseEther(price) : null;
         if (wei!==null && wei<=0n) throw new Error('Enter a positive ETH price or leave it blank.');
-        return {...row,eth_wei:wei?.toString() ?? null};
+        return {name,price_kobo,capacity,active,eth_wei:wei?.toString() ?? null};
       });
+      if (ticketTypes.some(tier=>!tier.name)) throw new Error('Enter a name for each custom ticket tier.');
+      if (new Set(ticketTypes.map(tier=>tier.name.toLowerCase())).size!==ticketTypes.length) {
+        throw new Error('Use a different name for each ticket tier.');
+      }
       const cover = fields.get('cover');
       let imageUrl = event?.image_url ?? '/assets/hero.jpg';
       if (cover instanceof File && cover.size) {
@@ -54,6 +81,7 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
       await onSubmit({
         ...(event ? {id:event.id} : {}),title:value('title'),description:value('description'),venue:value('venue'),city:value('city'),
         starts_at:lagosTime(value('starts')),ends_at:lagosTime(value('ends')),category,image_url:imageUrl,
+        ...(!free ? {rating:value('rating') ? Number(value('rating')) : null} : {}),
         published:value('publish')==='yes',max_tickets_per_user:premium ? Number(value('maximum')) : 1,
         promoter_featured:premium && fields.has('featured'),ticket_types:ticketTypes,
       });
@@ -71,6 +99,8 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
       <label className="field">City<input name="city" required maxLength={100} defaultValue={event?.city}/></label>
       <label className="field">Starts (WAT)<input name="starts" type="datetime-local" required defaultValue={lagosInput(event?.starts_at)}/></label>
       <label className="field">Ends (WAT)<input name="ends" type="datetime-local" required defaultValue={lagosInput(event?.ends_at)}/></label>
+      {!free && <label className="field">Promoter rating (optional)<input name="rating" type="number" min={1} max={5} step="0.1"
+        defaultValue={event?.rating ?? ''} placeholder="1–5 stars"/></label>}
       <label className="field pro-wide">Description<textarea name="description" required minLength={10} maxLength={8000} rows={4} defaultValue={event?.description}/></label>
       <label className="field pro-wide">{event ? 'Replace cover image' : 'Cover image'}<input name="cover" type="file" accept="image/jpeg,image/png,image/webp"/>
         <span className="muted">JPG, PNG or WebP up to 4 MB.</span>
@@ -81,21 +111,35 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
       </>}
       <fieldset className="pro-wide pro-tiers"><legend>Ticket tiers</legend>
         {free && <p className="muted">Each ticket can cost up to {money(freeTicketLimitKobo)}.</p>}
-        {rows.map((row,index)=><div className="pro-tier" key={row.name}>
-          <div className="pro-tier-name"><strong>{row.name}</strong>
-            {!event?.published && (row.name==='VIP' || row.name==='VVIP') &&
-              <button type="button" className="plain danger-action pro-tier-remove" aria-label={'Remove '+row.name+' ticket tier'} disabled={busy}
-                onClick={()=>setRows(items=>items.filter(item=>item.name!==row.name))}>Remove</button>}
-          </div>
-          <label className="field">Price (₦)<input min={50} max={free ? freeTicketLimitKobo/100 : 2000000} step="0.01" type="number" required value={row.price_kobo/100}
-            onChange={e=>setRows(items=>items.map((item,pos)=>pos===index ? {...item,price_kobo:Math.round(Number(e.target.value)*100)} : item))}/></label>
-          <label className="field">Capacity<input min={1} max={100000} type="number" required value={row.capacity}
-            onChange={e=>setRows(items=>items.map((item,pos)=>pos===index ? {...item,capacity:Number(e.target.value)} : item))}/></label>
-          {!free && <label className="field">ETH price<input name={'eth-'+row.name} inputMode="decimal" placeholder="Optional"
-            pattern="[0-9]+([.][0-9]{1,18})?" defaultValue={row.eth_wei ? formatEther(BigInt(row.eth_wei)) : undefined}/></label>}
-          <label className="choice"><input type="checkbox" checked={row.active} onChange={e=>setRows(items=>items.map((item,pos)=>pos===index ? {...item,active:e.target.checked} : item))}/> On sale</label>
-        </div>)}
-        {nextTier && <button type="button" className="button secondary" disabled={busy} onClick={()=>setRows(items=>[...items,{...emptyTier,name:nextTier}])}><Plus size={17}/> Add {nextTier}</button>}
+        {rows.map(row=>{
+          const readOnly = row.custom && !premium;
+          const removable = row.custom ? premium && (!row.saved || !event?.published)
+            : !event?.published && (row.name==='VIP' || row.name==='VVIP');
+          return <div className="pro-tier" key={row.key}>
+            <div className="pro-tier-name">
+              {row.custom && !row.saved ? <label className="field">Tier name
+                <input autoFocus required maxLength={maxTicketTierNameLength} placeholder="e.g. Backstage Pass" value={row.name}
+                  onChange={e=>updateTier(row.key,{name:e.target.value})}/>
+              </label> : <strong>{row.name}</strong>}
+              {removable && <button type="button" className="plain danger-action pro-tier-remove" aria-label={'Remove '+(row.name || 'custom')+' ticket tier'} disabled={busy}
+                onClick={()=>setRows(items=>items.filter(item=>item.key!==row.key))}>Remove</button>}
+            </div>
+            <label className="field">Price (₦)<input min={50} max={free ? freeTicketLimitKobo/100 : 2000000} step="0.01" type="number" required readOnly={readOnly} value={row.price_kobo/100}
+              onChange={e=>updateTier(row.key,{price_kobo:Math.round(Number(e.target.value)*100)})}/></label>
+            <label className="field">Capacity<input min={1} max={100000} type="number" required readOnly={readOnly} value={row.capacity}
+              onChange={e=>updateTier(row.key,{capacity:Number(e.target.value)})}/></label>
+            {!free && <label className="field">ETH price<input name={'eth-'+row.key} inputMode="decimal" placeholder="Optional" readOnly={readOnly}
+              pattern="[0-9]+([.][0-9]{1,18})?" defaultValue={row.eth_wei ? formatEther(BigInt(row.eth_wei)) : undefined}/></label>}
+            <label className="choice"><input type="checkbox" checked={!(readOnly && free) && row.active}
+              disabled={readOnly && (free || !event?.ticket_types.some(tier=>tier.id===row.key && tier.active))}
+              onChange={e=>updateTier(row.key,{active:e.target.checked})}/> On sale</label>
+          </div>;
+        })}
+        {hasRoom && (nextTier || premium) && <div className="pro-actions">
+          {nextTier && <button type="button" className="button secondary" disabled={busy}
+            onClick={()=>setRows(items=>[...items,{...emptyTier,name:nextTier,key:'preset-'+nextTier,custom:false,saved:false}])}><Plus size={17}/> Add {nextTier}</button>}
+          {premium && <button type="button" className="button secondary" disabled={busy} onClick={addCustomTier}><Plus size={17}/> Add custom tier</button>}
+        </div>}
       </fieldset>
       {error && <p className="danger pro-wide" role="alert">{error}</p>}
       <div className="pro-actions pro-wide">
@@ -107,7 +151,9 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
   </section>;
 }
 
-function PublicProfile({profile,save}:{profile:PromoterProfile|null;save:(value:object)=>Promise<void>}) {
+function PublicProfile({profile,registration,save,reload}:{profile:PromoterProfile|null;registration:Organizer|null;save:(value:object)=>Promise<void>;reload:()=>void}) {
+  const {api,profile:member} = useAccount();
+  const [avatar,setAvatar] = useState(profile?.avatar ?? null);
   const [status,setStatus] = useState('');
   const [error,setError] = useState('');
   const [busy,setBusy] = useState(false);
@@ -122,12 +168,33 @@ function PublicProfile({profile,save}:{profile:PromoterProfile|null;save:(value:
     const data = new FormData(form.currentTarget);
     void run(()=>save(Object.fromEntries(data)),'Promoter profile saved.');
   }
+  function changePhoto(file:File|null) {
+    void run(async()=>{
+      if (file && file.size>3*1024*1024) throw new Error('Choose an image smaller than 3 MB.');
+      const result = file
+        ? await api<{profile:PromoterProfile}>('/api/promoters?upload=avatar',{method:'POST',body:file})
+        : await api<{profile:PromoterProfile}>('/api/promoters',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'remove-avatar'})});
+      setAvatar(result.profile.avatar);
+      reload();
+    },file ? 'Promoter photo updated.' : 'Promoter photo removed.');
+  }
   return <section className="profile-panel pro-panel">
-    <div className="pro-heading"><h2>Public promoter profile</h2>{profile && <Link className="plain" href={'/p/'+profile.slug}>View profile</Link>}</div>
+    <div className="pro-heading"><h2>Public promoter profile</h2>{profile && <Link className="plain" href={promoterProfileHref(profile.slug,'/promoters?view=profile')}>View profile</Link>}</div>
+    {profile && <div className="profile-photo">
+      <Avatar image={avatar} size={62}/>
+      <div className="photo-actions">
+        <label className="plain photo-upload"><Camera size={15} aria-hidden="true"/> Change promoter photo
+          <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload promoter photo" disabled={busy}
+            onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if (file) changePhoto(file);}}/>
+        </label>
+        {avatar && <button type="button" className="plain" disabled={busy} onClick={()=>changePhoto(null)}>Remove photo</button>}
+      </div>
+    </div>}
     <form className="pro-form" onSubmit={submit}>
-      <label className="field">Promoter name<input name="name" required minLength={2} maxLength={100} defaultValue={profile?.name}/></label>
-      <label className="field">City<input name="city" required maxLength={100} defaultValue={profile?.city}/></label>
-      <label className="field pro-wide">Bio<textarea name="bio" maxLength={500} rows={3} defaultValue={profile?.bio}/></label>
+      <label className="field pro-wide">City<input name="city" required maxLength={100} defaultValue={profile?.city ?? member?.city}/></label>
+      <OrganizerFields details={{...registration,name:profile?.name ?? registration?.name,description:profile?.bio || registration?.description}}
+        defaultName={member?.fullName}/>
+      <p className="muted pro-wide">Your promoter email and event authorization link are private.</p>
       <div className="pro-actions pro-wide">
         <button className="button primary" disabled={busy}>Save profile</button>
       </div>
@@ -137,9 +204,9 @@ function PublicProfile({profile,save}:{profile:PromoterProfile|null;save:(value:
   </section>;
 }
 
-export function PromoterWorkspace({access,test,onManage,managing}:{access:NonNullable<ProAccess>;test:boolean;onManage:()=>void;managing:boolean}) {
+export function PromoterWorkspace({access,test,showProfile,onManage,managing}:{access:NonNullable<ProAccess>;test:boolean;showProfile:boolean;onManage?:()=>void;managing:boolean}) {
   const {api,accountId} = useAccount();
-  const [tab,setTab] = useState<'events'|'profile'|'analytics'>('events');
+  const [tab,setTab] = useState<'events'|'profile'|'analytics'>(showProfile && access.plan!=='free' ? 'profile' : 'events');
   const [editing,setEditing] = useState<PromoterEvent|null|undefined>();
   const [data,setData] = useState<PromoterDashboard>();
   const [error,setError] = useState('');
@@ -170,10 +237,10 @@ export function PromoterWorkspace({access,test,onManage,managing}:{access:NonNul
     <header className="pro-workspace-header">
       <div><p className="pro-plan-status">{plan?.name}</p><h2>Promoter workspace</h2>
       {test && <p className="muted">Test workspace</p>}
-      {access.plan!=='free' && <p className="muted">{access.cycle==='monthly' ? 'Monthly' : 'Annual'} plan · Access through {new Intl.DateTimeFormat('en-NG',{dateStyle:'long',timeZone:'Africa/Lagos'}).format(new Date(access.paidUntil))}</p>}</div>
+      {access.plan!=='free' && <p className="muted">{access.source==='grant' ? 'Complimentary access' : access.cycle==='monthly' ? 'Monthly plan' : 'Annual plan'} · Access through {new Intl.DateTimeFormat('en-NG',{dateStyle:'long',timeZone:'Africa/Lagos'}).format(new Date(access.paidUntil))}</p>}</div>
       <div className="pro-actions">
         <Link className="button secondary" href="/promoters?view=plans">{free ? 'Subscribe for more benefits' : 'Change plan'}</Link>
-        {!free && <button type="button" className="button secondary" onClick={onManage} disabled={managing}>{managing ? 'Opening Paystack…' : 'Manage subscription'}</button>}
+        {onManage && <button type="button" className="button secondary" onClick={onManage} disabled={managing}>{managing ? 'Opening Paystack…' : 'Manage subscription'}</button>}
       </div>
     </header>
     {!free && <nav className="pro-tabs" aria-label="Promoter workspace">
@@ -184,7 +251,8 @@ export function PromoterWorkspace({access,test,onManage,managing}:{access:NonNul
     </nav>}
     {error && <div className="pro-billing-message" role="alert"><p>{error}</p><button className="plain" onClick={reload}>Retry</button></div>}
     {!data && !error && <PageSkeleton variant="promoters"/>}
-    {!free && data && tab==='profile' && <PublicProfile profile={data.profile} save={async value=>{await action({action:'profile',value});reload();}}/>}
+    {!free && data && tab==='profile' && <PublicProfile profile={data.profile} registration={data.registrationDetails} reload={reload}
+      save={async value=>{await action({action:'profile',value});reload();}}/>}
     {!free && data && totals && tab!=='profile' && <div className="pro-overview">
       <div><span>Tickets sold</span><strong>{totals.sold.toLocaleString()}</strong></div>
       <div><span>NGN sales</span><strong>{money(totals.revenue)}</strong></div>

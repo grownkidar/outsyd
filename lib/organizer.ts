@@ -17,4 +17,5 @@ export type OrganizerDecision = (typeof organizerDecisions)[number];
 export type OrganizerStatus = 'not_started'|'pending_review'|OrganizerDecision;
 export const organizerTermsVersion = 'organizer-2026-12';
 export const earlyAccessDisclosure = 'pro-early-access-2026-12';
-export type ProBadgeState = 'early_access_basic'|'early_access_premium'|'verified_basic'|'verified_premium';
+export const proBadgeStates = ['early_access_basic','early_access_premium','verified_basic','verified_premium','waived_basic','waived_premium'] as const;
+export type ProBadgeState = typeof proBadgeStates[number];

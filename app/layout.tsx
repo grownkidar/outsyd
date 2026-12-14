@@ -5,6 +5,7 @@ import { AppAccess } from './app-access';
 import { ActivityProvider } from './activity';
 import { DesktopSupportFooter } from './support-links';
 import { PortraitOrientation } from './portrait-orientation';
+import { MobileSplash,initializeMobileSplash } from './mobile-splash';
 import './style.css';
 import './storefront.css';
 
@@ -37,7 +38,13 @@ const initializeTheme = "(()=>{let t;try{t=localStorage.getItem('outsyd:theme')}
 
 export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="en" className={`${clashDisplay.variable} ${generalSans.variable}`} suppressHydrationWarning>
-    <head><script dangerouslySetInnerHTML={{__html:initializeTheme}}/></head>
-    <body><AccountProvider appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID?.trim()}><ActivityProvider><AppAccess>{children}</AppAccess><DesktopSupportFooter/></ActivityProvider></AccountProvider><PortraitOrientation/></body>
+    <head><script dangerouslySetInnerHTML={{__html:initializeTheme+ ';' + initializeMobileSplash}}/></head>
+    <body>
+      <MobileSplash/>
+      <div id="outsyd-content">
+        <AccountProvider appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID?.trim()}><ActivityProvider><AppAccess>{children}</AppAccess><DesktopSupportFooter/></ActivityProvider></AccountProvider>
+      </div>
+      <PortraitOrientation/>
+    </body>
   </html>;
 }

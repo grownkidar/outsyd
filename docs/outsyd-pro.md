@@ -53,5 +53,23 @@ Prembly sandbox and live API calls require provider onboarding, credentials and 
 
 Sources [Prembly API reference](https://docs.prembly.com/api-reference) and [Paystack webhooks](https://paystack.com/docs/payments/webhooks/).
 
+## Complimentary Basic and Premium access
+
+In the Supabase Table Editor, open `public.pro_premium_access_grants`. Add the exact Privy DID of a registered promoter, set `domain` to `live` or `test`, set `expires_at` to a future timestamp, and enter a `reason`. Set `plan` to `basic` or `premium`. Set `skip_identity_verification` to `true` for a waiver or `false` to keep the regular verification rules. Existing Premium grants default to a waiver. Leave `revoked_at` empty. The grant lasts until it expires or you set `revoked_at`. To grant access again, update the existing row and clear `revoked_at`.
+
+The grant gives the user the selected plan in that environment. The subscription history records actual Paystack payments, and existing renewals keep their billing schedule. The account and promoter registration must be in good standing. A waiver is labelled as such and does not record an identity match. Accounts that have completed verification keep their verified badge.
+
+Basic and Premium promoters can edit registration details and upload a separate public photo under **Promoter profile**. Public profiles show the promoter’s name, type, city, bio, website, social link and published events. Registration email and authorization evidence stay private. Event pages link to the promoter’s profile from the name and photo.
+
+## Home discovery and featured events
+
+Home ranks upcoming events with available tickets in the selected city using the member’s profile interests and categories matched by recent searches. Only the category and its latest search timestamp are stored for the account. Search interest fades over 30 days. The feed limits repeats in its first recommendations when more categories are available.
+
+Open **Promoter management → Manage Featured Events** from an account in `OUTSYD_PROMOTER_ADMINS`. Select a city to preview its three slots and use **Feature event** to mark an eligible listing as an Outsyd pick. Premium promoters can submit their own listings with **Include in featured discovery**. The carousel gives Outsyd picks priority, then uses eligible Premium submissions. Within each group, community ratings affect rank and carry more weight as the vote count rises. Unrated events start at a neutral score, and the sooner event wins when scores tie. Slots can remain empty.
+
+A candidate must be published and upcoming in the selected city, with a title, category, venue, a description of at least 20 characters, a cover, and an active ticket tier with available capacity. Sold tickets and active reservations count toward capacity. The live carousel excludes test listings and requires artwork beyond the default cover. Restricted promoters are removed from the public catalogue.
+
+Basic and Premium promoters can add an optional promoter rating in the event editor. The event page labels it separately from the community average. Signed-in members can leave or update one vote per eligible published event. A promoter’s own rating stays separate from the votes used for Featured Events. Free-plan events have no rating controls or public ratings.
+
 
 

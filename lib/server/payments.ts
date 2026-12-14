@@ -1,14 +1,13 @@
 import 'server-only';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createPublicClient, getAddress, http, isAddress, toHex, type Hash } from 'viem';
-import { mainnet, sepolia } from 'viem/chains';
+import { ticketChain } from '@/lib/ticket-chains';
 import { db, RequestError, required, type Order } from './db';
 
 export const configuredChain = () => {
-  const id = process.env.NEXT_PUBLIC_CHAIN_ID ?? '11155111';
-  if (id === '1') return mainnet;
-  if (id === '11155111') return sepolia;
-  throw new Error('Unsupported Ethereum chain.');
+  const chain = ticketChain(process.env.NEXT_PUBLIC_CHAIN_ID);
+  if (!chain) throw new Error('Unsupported ticket network.');
+  return chain;
 };
 
 export const chainClient = () => createPublicClient({

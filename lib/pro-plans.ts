@@ -7,9 +7,11 @@ export const proPlans = [
     id:'basic',name:'Basic',monthlyKobo:500000,audience:'For emerging event promoters',
     headline:'Create events. Sell tickets. Manage everything.',
     benefits:[
-      'Create and publish events',
-      'Public promoter profile',
-      'Custom ticket prices and categories',
+      'Up to five upcoming published events',
+      'Public promoter profile with a separate photo and event history',
+      'Set prices and capacity for standard ticket tiers',
+      'One ticket per buyer per event',
+      'Set an event rating and receive community ratings',
       'Secure ticket sales and payments',
       'Digital tickets and QR check-in',
       'Basic sales and attendance tracking',
@@ -22,11 +24,12 @@ export const proPlans = [
     headline:'Reach more people. Manage larger events.',
     benefits:[
       'Everything in Basic',
-      'Buy multiple tickets in one transaction',
-      'Bulk ticket distribution for guests and teams',
       'Unlimited event listings',
+      'Name, price and manage up to eight ticket tiers per event',
+      'Allow up to 10 tickets per buyer per event',
+      'Bulk ticket distribution for guests and teams',
       'Advanced sales and revenue analytics',
-      'Featured event discovery placement',
+      'Submit eligible events for Featured Events',
       'Discount codes and promotional campaigns',
       'Team access and check-in management',
       'Attendee data export',
@@ -41,9 +44,10 @@ export const freeTicketLimitKobo = 200000;
 export const freeProPlan = {
   id:'free',name:'Free',monthlyKobo:0,audience:'For promoters getting started',
   headline:'Create and publish events.',
-  benefits:['Create and publish events','Set ticket prices up to ₦2,000'],
+  benefits:['Create, save and publish events','Standard ticket tiers with prices up to ₦2,000 per ticket','One ticket per buyer per event'],
 } as const;
-export type ProAccess = {plan:ProPlan;cycle:BillingCycle;paidUntil:string;status:string|null} | {plan:'free'} | null;
+export type ProAccess = {plan:ProPlan;source:'paystack';cycle:BillingCycle;paidUntil:string;status:string|null}
+  | {plan:ProPlan;source:'grant';paidUntil:string} | {plan:'free'} | null;
 export type ProBilling = {
   access:ProAccess;
   pending:{plan:ProPlan;cycle:BillingCycle;reference:string}|null;

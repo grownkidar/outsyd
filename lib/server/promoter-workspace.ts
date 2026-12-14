@@ -1,16 +1,18 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
-import type { PromoterDashboard,PromoterEvent,PromoterEventInput,PromoterProfile } from '@/lib/promoter';
+import type { PromoterDashboard,PromoterEvent,PromoterEventInput,PromoterProfile,PromoterProfileInput } from '@/lib/promoter';
 import { normalizeUsername } from '@/lib/profile';
-import { db,RequestError } from './db';
+import { ticketChainMatchesMode } from '@/lib/ticket-chains';
+import { db,promoterAvatarUrl,RequestError } from './db';
 import { linkedWalletAddresses } from './auth';
 import { proDomain } from './pro-billing';
 import { configuredAddress,configuredChain,chainClient } from './payments';
 import { requireCompletedProfile } from './profiles';
+import { promoterRegistration,registrationStatus } from './promoter-registration';
 import { verifyEntryCode } from './ticket-entry';
 
-const eventFields = 'id,slug,title,description,starts_at,ends_at,venue,city,category,image_url,published,is_test,max_tickets_per_user,promoter_featured,promoter_verified_at,promoter_free_listing,ticket_types(id,name,price_kobo,eth_wei,capacity,active)';
-const profileFields = 'slug,name,city,bio,verified_at,verification_requested_at';
+const eventFields = 'id,slug,title,description,starts_at,ends_at,venue,city,category,image_url,published,is_test,max_tickets_per_user,rating,promoter_featured,promoter_verified_at,promoter_free_listing,ticket_types(id,name,price_kobo,eth_wei,capacity,active)';
+const profileFields = 'slug,name,city,bio,avatar_object';
 const testDomain = () => proDomain()==='test';
 
 export async function requirePro(did:string,minimum:'free'|'basic'|'premium'='free') {
@@ -29,35 +31,56 @@ function expected(error:{code?:string;message:string}|null) {
 export async function promoterDashboard(did:string,page:number):Promise<PromoterDashboard> {
   const plan = await requirePro(did);
   const database = db();
-  const [profile,list,metrics] = await Promise.all([
+  const [profile,registration,list,metrics] = await Promise.all([
     plan==='free' ? {data:null,error:null} : database.from('promoter_profiles').select(profileFields).eq('privy_did',did).eq('is_public',true).maybeSingle(),
+    plan==='free' ? null : promoterRegistration(did,proDomain()),
     database.from('events').select(eventFields,{count:'exact'}).eq('promoter_did',did).eq('is_test',testDomain())
       .order('starts_at',{ascending:false}).range(page*20,page*20+19),
     plan==='free' ? {data:[],error:null} : database.rpc('outsyd_promoter_metrics',{p_actor:did,p_domain:proDomain()}),
   ]);
   expected(profile.error);expected(list.error);expected(metrics.error);
-  return {profile:profile.data,events:list.data as unknown as PromoterEvent[],metrics:metrics.data,total:list.count ?? 0};
+  const publicProfile = profile.data;
+  return {profile:publicProfile ? {slug:publicProfile.slug,name:publicProfile.name,city:publicProfile.city,bio:publicProfile.bio,
+    avatar:promoterAvatarUrl(publicProfile.avatar_object)} : null,
+    registrationDetails:registrationStatus(registration).details,events:list.data as unknown as PromoterEvent[],metrics:metrics.data,total:list.count ?? 0};
 }
 
-export async function savePromoterProfile(did:string,details:Pick<PromoterProfile,'name'|'city'|'bio'>) {
+export async function savePromoterProfile(did:string,details:PromoterProfileInput) {
   await requirePro(did,'basic');
   const member = await requireCompletedProfile(did);
   if (!member) throw new RequestError('Complete your personal profile first.',409);
+  const {data,error} = await db().rpc('outsyd_save_promoter_profile',{p_did:did,p_domain:proDomain(),p_slug:member.username,p_details:details});
+  if (error?.code==='23505') throw new RequestError('That public handle is already in use. Choose a new username in Profile.',409);
+  expected(error);
+  return {slug:data};
+}
+
+export async function savePromoterAvatar(did:string,image:Buffer|null):Promise<{profile:PromoterProfile}> {
+  await requirePro(did,'basic');
   const database = db();
   const profiles = database.from('promoter_profiles');
-  const update = await profiles.update(details).eq('privy_did',did).eq('is_public',true).select('slug').maybeSingle();
-  expected(update.error);
-  if (update.data) return update.data;
-  const promoted = await profiles.update({slug:member.username,...details,is_public:true})
-    .eq('privy_did',did).eq('is_public',false).select('slug').maybeSingle();
-  if (promoted.error?.code==='23505') throw new RequestError('That public handle is already in use. Choose a new username in Profile.',409);
-  expected(promoted.error);
-  if (promoted.data) return promoted.data;
-  const created = await profiles.upsert({privy_did:did,slug:member.username,...details},{onConflict:'privy_did',ignoreDuplicates:true})
-    .select('slug').maybeSingle();
-  if (created.error?.code==='23505') throw new RequestError('That public handle is already in use. Choose a new username in Profile.',409);
-  expected(created.error);
-  return created.data;
+  const {data:previous,error:readError} = await profiles.select('avatar_object').eq('privy_did',did).eq('is_public',true).maybeSingle();
+  if (readError) throw readError;
+  if (!previous) throw new RequestError('Save your promoter profile before adding a photo.',409);
+  const storage = database.storage.from('outsyd-media');
+  const object = image ? `promoter-avatars/${randomUUID()}.webp` : null;
+  if (image && object) {
+    const {error} = await storage.upload(object,image,{contentType:'image/webp',upsert:false,cacheControl:'3600'});
+    if (error) throw error;
+  }
+  const change = profiles.update({avatar_object:object}).eq('privy_did',did).eq('is_public',true);
+  const {data,error} = await (previous.avatar_object ? change.eq('avatar_object',previous.avatar_object) : change.is('avatar_object',null))
+    .select(profileFields).maybeSingle();
+  if (error) throw error;
+  if (!data) {
+    if (object) await storage.remove([object]);
+    throw new RequestError('Your promoter photo changed. Please try again.',409);
+  }
+  if (previous.avatar_object?.startsWith('promoter-avatars/')) {
+    const {error:removeError} = await storage.remove([previous.avatar_object]);
+    if (removeError) console.error('Outsyd could not clean up a replaced promoter photo.');
+  }
+  return {profile:{slug:data.slug,name:data.name,city:data.city,bio:data.bio,avatar:promoterAvatarUrl(data.avatar_object)}};
 }
 
 export async function savePromoterEvent(did:string,input:PromoterEventInput) {
@@ -114,8 +137,7 @@ export async function saveDiscount(did:string,event:string,discount:{code:string
 export async function distribute(did:string,id:string,event:string,tier:string,usernames:string[]) {
   await ownEvent(did,event);
   const chain = configuredChain();
-  if (!testDomain() && chain.id!==1) throw new RequestError('Live distributions require the Ethereum mainnet issuer.',409);
-  if (testDomain() && chain.id!==11155111) throw new RequestError('Test distributions use the Sepolia issuer.',409);
+  if (!ticketChainMatchesMode(chain.id,testDomain())) throw new RequestError('The ticket issuer does not match this payment environment.',409);
   const address = configuredAddress('NFT_CONTRACT_ADDRESS').toLowerCase();
   if (!process.env.NFT_MINTER_PRIVATE_KEY || !process.env.CRON_SECRET || await chainClient().getChainId()!==chain.id) {
     throw new RequestError('The ticket issuer is unavailable.',503);

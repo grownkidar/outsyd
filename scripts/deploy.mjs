@@ -1,10 +1,10 @@
 import { createPublicClient, createWalletClient, http, isAddress } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { mainnet, sepolia } from 'viem/chains';
+import { base,baseSepolia,mainnet,sepolia } from 'viem/chains';
 import { compileTicket } from './compile.mjs';
 
 const id = process.env.NEXT_PUBLIC_CHAIN_ID ?? '11155111';
-const chain = { 1: mainnet, 11155111: sepolia }[id];
+const chain = [base,baseSepolia,mainnet,sepolia].find(network=>network.id===Number(id));
 const { ETH_RPC_URL, DEPLOYER_PRIVATE_KEY, NFT_ADMIN_ADDRESS, NFT_MINTER_ADDRESS } = process.env;
 if (!chain || !ETH_RPC_URL || !DEPLOYER_PRIVATE_KEY || !isAddress(NFT_ADMIN_ADDRESS ?? '') || !isAddress(NFT_MINTER_ADDRESS ?? '')) {
   throw new Error('Set the chain, RPC URL, deployer key, admin address and minter address before deployment.');

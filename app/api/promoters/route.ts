@@ -4,7 +4,7 @@ import { normalizeUsername,usernamePattern } from '@/lib/profile';
 import { authenticate } from '@/lib/server/auth';
 import { answer,db,RequestError } from '@/lib/server/db';
 import { requireActiveMember } from '@/lib/server/member-settings';
-import { attendeeExport,changeTeam,checkInPromoterTicket,distribute,eventTools,promoterDashboard,requirePro,saveDiscount,savePromoterEvent,savePromoterProfile } from '@/lib/server/promoter-workspace';
+import { attendeeExport,changeTeam,checkInPromoterTicket,distribute,eventTools,promoterDashboard,requirePro,saveDiscount,savePromoterAvatar,savePromoterEvent,savePromoterProfile } from '@/lib/server/promoter-workspace';
 import { uploadedWebp } from '@/lib/server/uploaded-image';
 import { createHash } from 'node:crypto';
 
@@ -12,6 +12,7 @@ const uuid = z.uuid();
 const username = z.string().transform(normalizeUsername).refine((value)=>usernamePattern.test(value));
 const actions = z.discriminatedUnion('action',[
   z.object({action:z.literal('profile'),value:promoterProfileSchema}),
+  z.object({action:z.literal('remove-avatar')}),
   z.object({action:z.literal('event'),value:promoterEventSchema}),
   z.object({action:z.literal('team'),event:uuid,username,remove:z.boolean()}),
   z.object({action:z.literal('discount'),event:uuid,value:z.object({
@@ -44,7 +45,13 @@ export function POST(request:Request) {
   return answer(async()=>{
     const did = await authenticate(request);
     await requireActiveMember(did);
-    if (new URL(request.url).searchParams.get('upload')==='cover') {
+    const upload = new URL(request.url).searchParams.get('upload');
+    if (upload==='avatar') {
+      await requirePro(did,'basic');
+      const image = await uploadedWebp(request,{maxBytes:3*1048576,width:480,height:480,quality:82});
+      return savePromoterAvatar(did,image);
+    }
+    if (upload==='cover') {
       await requirePro(did);
       const image = await uploadedWebp(request,{maxBytes:4*1048576,width:1440,height:840,quality:82});
       const digest = createHash('sha256').update(did).update(image).digest('hex');
@@ -59,6 +66,7 @@ export function POST(request:Request) {
     const input = parsed.data;
     switch (input.action) {
       case 'profile': return savePromoterProfile(did,input.value);
+      case 'remove-avatar': return savePromoterAvatar(did,null);
       case 'event': return savePromoterEvent(did,input.value);
       case 'team': await changeTeam(did,input.event,input.username,input.remove); break;
       case 'discount': await saveDiscount(did,input.event,input.value); break;

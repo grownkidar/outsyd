@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Suspense,use,useLayoutEffect,useMemo,useState,type FormEvent,type MouseEvent } from 'react';
+import { Suspense,use,useEffect,useLayoutEffect,useMemo,useState,type FormEvent,type MouseEvent } from 'react';
 import { ChevronDown,ChevronRight,Search } from 'lucide-react';
 import { collections,discoverHref,type DiscoverFilters,type Event } from '@/lib/catalog';
+import { cityFeaturedEvents,locationKey as cityKey,matchesEventSearch,recommendedEvents,type SearchInterest } from '@/lib/event-discovery';
 import type { storefrontCatalog } from '@/lib/server/storefront-catalog';
 import { AuthEntry,accessContext } from './auth-entry';
 import { useAccount } from './account';
@@ -23,7 +24,6 @@ type Catalog = Awaited<ReturnType<typeof storefrontCatalog>>;
 type CatalogInfo = Pick<Catalog,'demo'|'sandbox'> & {cities:string[];source:Promise<Catalog>};
 type Browse = (page:'home'|'discover',filters?:DiscoverFilters)=>void;
 const ALL = 'All events';
-const cityKey = (value:string) => value.trim().toLowerCase();
 
 function homeLocation(chosen:string,profileCity:string,cities:string[]) {
   return chosen || cities.find(city=>cityKey(city)===cityKey(profileCity)) || profileCity
@@ -183,16 +183,39 @@ function CatalogContent({catalog,onReady,isHome,loading,homeCity,browse,filters,
   useLayoutEffect(()=>onReady(info),[info,onReady]);
   const {signedIn,profile} = useAccount();
   const {savedIds,toggleSaved} = useSavedEvents();
+  const {api,accountId} = useAccount();
+  const [searchHistory,setSearchHistory] = useState<{accountId:string;interests:SearchInterest[]}>();
+  const results = useMemo(()=>{
+    const {category,city,collection,q} = filters;
+    return isHome ? [] : events.filter(item=>
+      (!category || item.category===category) && (!city || cityKey(city)===cityKey(item.city))
+      && (!collection || item.collections?.some(key=>key===collection)) && matchesEventSearch(item,q ?? ''));
+  },[events,filters.category,filters.city,filters.collection,filters.q,isHome]);
+
+  useEffect(()=>{
+    if (!accountId || !isHome) return;
+    const controller = new AbortController();
+    api<{interests:SearchInterest[]}>('/api/search-interests',{signal:controller.signal})
+      .then(({interests})=>{if (!controller.signal.aborted) setSearchHistory({accountId,interests});})
+      .catch(()=>{});
+    return ()=>controller.abort();
+  },[accountId,api,isHome]);
+
+  useEffect(()=>{
+    if (!accountId || isHome || (filters.q?.trim().length ?? 0)<3 || !results.length) return;
+    const eventCategories = [...new Set(results.map(item=>cityKey(item.category)))].slice(0,12);
+    const timer = setTimeout(()=>{
+      void api('/api/search-interests',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(eventCategories)}).catch(()=>{});
+    },750);
+    return ()=>clearTimeout(timer);
+  },[accountId,api,filters.q,isHome,results]);
+
   const categories = [ALL,...new Set(events.map(item=>item.category))];
   const card = (item:Event)=><EventCard key={item.id} event={item} toggle={toggleSaved} homeCard={isHome}
     from={isHome ? '/' : discoverHref(filters)} saved={Boolean(savedIds?.includes(item.id))}/>;
 
   if (!isHome) {
-    const {category,city,collection,q} = filters;
-    const results = events.filter(item=>
-      (!category || item.category===category) && (!city || cityKey(city)===cityKey(item.city))
-      && (!collection || item.collections?.some(key=>key===collection))
-      && [item.title,item.venue,item.city,item.category].some(value=>value.toLowerCase().includes(q?.trim().toLowerCase() ?? '')));
+    const {category} = filters;
     return <div hidden={loading}>
       <div className="filters discover-filters">
         <div className="chips discover-chips" aria-label="Categories" role="group">
@@ -209,10 +232,9 @@ function CatalogContent({catalog,onReady,isHome,loading,homeCity,browse,filters,
     </div>;
   }
 
-  const interested = (item:Event)=>Number(profile?.interests.includes(item.category)===true);
   const localEvents = events.filter(item=>cityKey(item.city)===cityKey(homeCity));
-  const featured = [...localEvents].sort((a,b)=>Number(b.featured)-Number(a.featured)).slice(0,3);
-  const recommended = [...localEvents].sort((a,b)=>interested(b)-interested(a));
+  const featured = cityFeaturedEvents(localEvents,homeCity,data.allowTestFeatured);
+  const recommended = recommendedEvents(localEvents,profile?.interests ?? [],searchHistory?.accountId===accountId ? searchHistory?.interests ?? [] : []);
   const regional = [...events].sort((a,b)=>Number(cityKey(b.city)===cityKey(homeCity))-Number(cityKey(a.city)===cityKey(homeCity)));
   const popular = regional.filter(item=>item.collections?.includes('popular'));
   const popularEvents = popular.length ? popular : regional;

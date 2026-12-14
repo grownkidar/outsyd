@@ -15,6 +15,7 @@ import { ProfileDetailsForm } from './profile-details-form';
 import { OutsydIcon } from '../outsyd-icon';
 import { PageSkeleton } from '../page-skeleton';
 import { Sheet } from '../sheet';
+import { ProBadge } from '../pro-badge';
 import type { ProBilling } from '@/lib/pro-plans';
 
 export function ProfilePage() {
@@ -52,12 +53,11 @@ function PersonalDetails({profile}: {profile:Profile}) {
   </dl>;
 }
 
-type ProStatus = {accountId:string;registered:boolean;active:boolean;paidUntil?:string};
+type ProStatus = {accountId:string;registered:boolean;active:boolean;paidUntil?:string;badge?:ProBilling['badge']};
 
-function OutsydProRow() {
+function useProfileProStatus() {
   const {api,accountId} = useAccount();
   const [status,setStatus] = useState<ProStatus>();
-  const [desktopNotice,setDesktopNotice] = useState(false);
   useLayoutEffect(()=>{
     if (!accountId) return;
     const key = 'outsyd:pro-status:'+accountId;
@@ -70,12 +70,12 @@ function OutsydProRow() {
       controller?.abort();
       controller = new AbortController();
       const {signal} = controller;
-      api<ProBilling>('/api/pro-billing',{signal}).then(({access,registration})=>{
+      api<ProBilling>('/api/pro-billing',{signal}).then(({access,registration,badge})=>{
         if (signal.aborted || !accountId) return;
         const registered = registration.state==='approved';
         const next = {accountId,active:registered && Boolean(access),registered,
           paidUntil:access && access.plan!=='free' ? access.paidUntil : undefined};
-        setStatus(next);
+        setStatus({...next,badge});
         try {sessionStorage.setItem(key,JSON.stringify(next));} catch {}
       }).catch(()=>{ /* Keep the last confirmed status during a failed refresh. */ });
     }
@@ -83,7 +83,11 @@ function OutsydProRow() {
     window.addEventListener('focus',load);
     return ()=>{controller?.abort();window.removeEventListener('focus',load);};
   },[accountId,api]);
-  const state = status?.accountId===accountId ? status : undefined;
+  return status?.accountId===accountId ? status : undefined;
+}
+
+function OutsydProRow({state}:{state?:ProStatus}) {
+  const [desktopNotice,setDesktopNotice] = useState(false);
   const active = state?.active && (!state.paidUntil || Date.parse(state.paidUntil)>Date.now());
   const suffix = <span>{active ? <span className="profile-pro-active">Active</span>
     : state?.registered && <span className="profile-pro-pick">Pick a plan</span>}
@@ -104,6 +108,7 @@ function OutsydProRow() {
 
 function SignedProfile() {
   const {user,logout} = usePrivy();
+  const pro = useProfileProStatus();
   const {profile,profileLoading,profileError,api,updateProfile,retryProfile} = useAccount();
   const router = useRouter();
   const {createWallet} = useCreateWallet();
@@ -172,7 +177,9 @@ function SignedProfile() {
       <div className="profile-photo">
         <Avatar profile={profile} size={82}/>
         <div>
-          <h2 id="profile-details">{profile.fullName.trim().split(/\s+/,1)[0]}</h2>
+          <div className="profile-name-heading"><h2 id="profile-details">{profile.fullName.trim().split(/\s+/,1)[0]}</h2>
+            {pro?.active && (!pro.paidUntil || Date.parse(pro.paidUntil)>Date.now()) && <ProBadge state={pro.badge} compact/>}
+          </div>
           {profile.username && <p className="profile-username">@{profile.username}</p>}
         </div>
       </div>
@@ -222,7 +229,7 @@ function SignedProfile() {
         void perform('wallet',async () => { await createWallet({createAdditional:false}); setStatus('Ticket wallet set up.'); })}>
         {busy === 'wallet' ? 'Setting up…' : 'Set up ticket wallet'}</button>}
       <Link className="settings-row" href="/settings"><span><Settings size={18} aria-hidden="true"/> Settings</span><ChevronRight size={17} aria-hidden="true"/></Link>
-      <OutsydProRow/>
+      <OutsydProRow state={pro}/>
       <ProfileSupportLinks/>
       <button type="button" className="plain danger-action" disabled={Boolean(busy)} onClick={() =>
         void perform('logout',async () => { await logout(); router.replace('/'); })}>Sign out</button>

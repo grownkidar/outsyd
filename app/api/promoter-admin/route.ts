@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { organizerDecisions } from '@/lib/organizer';
+import { organizerDecisions,proBadgeStates } from '@/lib/organizer';
 import { authenticate } from '@/lib/server/auth';
 import { answer,db,RequestError } from '@/lib/server/db';
 import { requireActiveMember } from '@/lib/server/member-settings';
@@ -37,7 +37,7 @@ export function GET(request:Request) {
     const status = statuses.safeParse(params.get('status'));
     const plan = z.enum(['free','basic','premium']).safeParse(params.get('plan'));
     const identity = z.enum(['pending','verified','unsuccessful','technical_error','manual_review','revoked']).safeParse(params.get('identity'));
-    const badge = z.enum(['none','early_access_basic','early_access_premium','verified_basic','verified_premium']).safeParse(params.get('badge'));
+    const badge = z.enum(['none',...proBadgeStates]).safeParse(params.get('badge'));
     const deadline = z.enum(['upcoming','expired']).safeParse(params.get('deadline'));
     const page = z.coerce.number().int().min(0).max(10000).safeParse(params.get('page') ?? 0);
     if (!page.success) throw new RequestError('Invalid page.',400);

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { WorkspacePage } from '../../workspace-page';
 import { PageAccess } from '../../page-access';
 import { OrganizerReview } from './organizer-review';
@@ -7,6 +8,6 @@ export const metadata:Metadata = {title:'Promoter management | Outsyd',robots:{i
 
 export default function Page() {
   return <WorkspacePage page="profile" title="Promoter management" backHref="/promoters" backLabel="Outsyd Pro">
-    <PageAccess page="promoters" returnPath="/admin/promoters"><OrganizerReview/></PageAccess>
+    <PageAccess page="promoters" returnPath="/admin/promoters"><Link href="/admin/featured-events" className="plain">Manage Featured Events</Link><OrganizerReview/></PageAccess>
   </WorkspacePage>;
 }

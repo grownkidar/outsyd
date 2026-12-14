@@ -2,11 +2,12 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PrivyProvider, usePrivy } from '@privy-io/react-auth';
-import { mainnet, sepolia } from 'viem/chains';
+import { sepolia } from 'viem/chains';
+import { ticketChain } from '@/lib/ticket-chains';
 import type { Profile } from '@/lib/profile';
 import { useTheme } from './theme';
 
-export const chain = process.env.NEXT_PUBLIC_CHAIN_ID === '1' ? mainnet : sepolia;
+export const chain = ticketChain(process.env.NEXT_PUBLIC_CHAIN_ID) ?? sepolia;
 export const hasPrivy = Boolean(process.env.NEXT_PUBLIC_PRIVY_APP_ID?.trim());
 type Account = {
   ready: boolean;

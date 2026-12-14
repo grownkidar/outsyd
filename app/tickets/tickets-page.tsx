@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Check, Clock, QrCode, Ticket, Wallet } from 'lucide-react';
 import { eventDate } from '@/lib/catalog';
+import { ticketExplorer } from '@/lib/ticket-chains';
 import { ticketMatches, ticketStatus, type TicketOrder, type TicketTab } from '@/lib/ticket-view';
 import { useAccount } from '../account';
 import { useActivity } from '../activity';
@@ -210,6 +211,7 @@ function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrde
   const {api} = useAccount();
   const event = order.ticket_types?.events;
   const nft = order.tickets;
+  const explorer = nft && ticketExplorer(nft.chain_id,nft.contract_address,nft.token_id);
   const owned = Boolean(nft?.minted_at && !order.transfer_pending);
   const expired = Date.parse(order.expires_at) <= Date.now();
   const [code,setCode] = useState('');
@@ -289,8 +291,8 @@ function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrde
     {nft?.minted_at && (nft.chain_id === 31337
       ? <details className="test-ticket-details"><summary>View test NFT</summary><p>Chain ID {nft.chain_id}</p>
         <p>Token {nft.token_id}</p><p>Contract {nft.contract_address}</p><p>Transaction {nft.mint_hash}</p></details>
-      : <a className="plain ticket-explorer" href={'https://' + (nft.chain_id === 1 ? '' : 'sepolia.') + 'etherscan.io/nft/' + nft.contract_address + '/' + nft.token_id}
-          target="_blank" rel="noreferrer">View NFT on Etherscan <ArrowUpRight size={16} aria-hidden="true"/></a>)}
+      : explorer && <a className="plain ticket-explorer" href={explorer.url}
+          target="_blank" rel="noreferrer">View NFT on {explorer.name} <ArrowUpRight size={16} aria-hidden="true"/></a>)}
     {order.status === 'pending' && <div className="ticket-actions">
       {order.checkout_url && !expired && <a className="button primary" href={order.checkout_url}>Resume checkout <ArrowUpRight size={16} aria-hidden="true"/></a>}
       <button className="button secondary" type="button" disabled={checking} onClick={refreshPayment}>{checking ? 'Checking…' : 'Check payment'}</button>

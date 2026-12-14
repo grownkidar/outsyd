@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect,useState,type FormEvent } from 'react';
-import { organizerDecisions,promoterCategoryLabel,type Organizer,type OrganizerDecision,type OrganizerStatus,type ProBadgeState } from '@/lib/organizer';
+import { organizerDecisions,proBadgeStates,promoterCategoryLabel,type Organizer,type OrganizerDecision,type OrganizerStatus,type ProBadgeState } from '@/lib/organizer';
 import { useAccount } from '../../account';
 import { ProBadge } from '../../pro-badge';
 import { PageSkeleton } from '../../page-skeleton';
@@ -146,7 +146,7 @@ function AccountOrganizerReview() {
         {['pending','verified','unsuccessful','technical_error','manual_review','revoked'].map(value=><option key={value} value={value}>{pretty(value)}</option>)}
       </select></label>
       <label className="field">Checkmark<select name="badge"><option value="">All</option>
-        {['none','early_access_basic','early_access_premium','verified_basic','verified_premium'].map(value=><option key={value} value={value}>{pretty(value)}</option>)}
+        {['none',...proBadgeStates].map(value=><option key={value} value={value}>{pretty(value)}</option>)}
       </select></label>
       <label className="field">Deadline<select name="deadline"><option value="">All</option><option value="upcoming">Upcoming</option><option value="expired">Expired</option></select></label>
       <button className="button secondary">Search</button>

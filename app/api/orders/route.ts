@@ -9,6 +9,7 @@ import { claimLocalTicket } from '@/lib/server/local-tickets';
 import { memberOrders } from '@/lib/server/member-orders';
 import { requireActiveMember } from '@/lib/server/member-settings';
 import { newEntryCode } from '@/lib/server/ticket-entry';
+import { ticketChainMatchesMode } from '@/lib/ticket-chains';
 
 const uuid = z.uuid();
 const bodySchema = z.discriminatedUnion('action', [
@@ -67,7 +68,7 @@ export function POST(request: Request) {
       if (tier.error) throw tier.error;
       const event = tier.data?.events as unknown as {promoter_did:string|null;is_test:boolean}|undefined;
       const chain = configuredChain();
-      if (event?.promoter_did && (event.is_test!==paystackTestMode() || chain.id!==(event.is_test ? 11155111 : 1))) {
+      if (event && (event.is_test!==paystackTestMode() || !ticketChainMatchesMode(chain.id,event.is_test))) {
         throw new RequestError('The ticket issuer is unavailable in this payment environment.',503);
       }
       const { data, error } = await database.rpc('outsyd_reserve_event_checkout', {

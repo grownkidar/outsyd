@@ -22,7 +22,7 @@ The original five tables live in the private `outsyd_draft` schema, including th
 
 The profile's `avatar` references a private WebP in the `outsyd-avatars` Storage bucket. The API re-encodes uploads to remove metadata and returns a temporary signed URL to the authenticated owner. Public artwork, brand images and the default avatars live in `outsyd-media`. During the local test, profile and ticket records stay in SQLite and the NFT is recorded on Anvil.
 
-`events.collections` saves the curated sections a listing appears in. An event can belong to more than one section while retaining its category and city for Discover filters. `events.is_test` marks a listing for checkout testing. Home features up to three events in the selected city and uses the same city for Events for you.
+`events.collections` saves the curated sections a listing appears in. An event can belong to more than one section while retaining its category and city for Discover filters. `events.is_test` marks a listing for checkout testing. Home shows up to three eligible editorial or Premium placements in the selected city. Events for you also uses that city and ranks listings using profile interests and recent matching search categories.
 
 `collectible_campaigns.image_url` points to the product photo for an offer. Buyers see that photo before choosing a response, and the photo stays visible on approved and rejected offers. Outsyd’s tee and cap artwork is served from the public media bucket.
 

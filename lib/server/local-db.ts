@@ -37,6 +37,12 @@ export function localDb() {
       read_through text,
       deactivated_at text
     );
+    create table if not exists member_event_search_interests (
+      privy_did text not null,
+      category text not null,
+      searched_at text not null,
+      primary key (privy_did, category)
+    );
     create table if not exists test_collectible_offers (
       id text primary key,
       order_id text not null references test_tickets(id),

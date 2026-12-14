@@ -19,6 +19,7 @@ const links = [
 
 export function DesktopRail({current,browse,pending=false}: {current:MobileTab|'promoters'; browse?: (page:'home'|'discover') => void;pending?:boolean}) {
   const { signedIn,profile } = useAccount();
+  const firstName = profile?.fullName.trim().split(/\s+/,1)[0];
   const [prompt,setPrompt] = useState<PrivatePage|'discover'|null>(null);
 
   function navigate(event: MouseEvent<HTMLAnchorElement>, tab: MobileTab|'promoters') {
@@ -42,9 +43,10 @@ export function DesktopRail({current,browse,pending=false}: {current:MobileTab|'
     <nav className="desktop-rail" aria-label="Browse Outsyd" inert={pending}>
       {links.map(({id,title,href,Icon}) => <Link href={href} key={id} aria-current={current === id ? 'page' : undefined}
         prefetch={id === 'home' ? true : null} scroll={id !== 'home'}
+        aria-label={id === 'profile' && signedIn && firstName ? `Profile for ${firstName}` : undefined}
         onClick={(event) => navigate(event,id)}>
         {id === 'profile' && signedIn ? <Avatar profile={profile} size={24}/> : <Icon size={19} aria-hidden="true"/>}
-        <span>{id === 'profile' && signedIn ? profile?.fullName || title : title}</span>
+        <span>{id === 'profile' && signedIn ? firstName || title : title}</span>
       </Link>)}
     </nav>
     {prompt === 'discover' ? <AuthEntry key={prompt} mode="sign-in" returnTo="/?tab=discover"

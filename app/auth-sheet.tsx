@@ -63,8 +63,9 @@ export function AuthSheet({ close, actions, waiting, suspended, walletError, con
 
   useEffect(() => {
     if (!emailEnabled || suspended) return;
+    if (inline && !sentTo && window.matchMedia('(max-width: 700px)').matches) return;
     (sentTo ? codeField.current : emailField.current)?.focus();
-  }, [sentTo, mode, emailEnabled, suspended]);
+  }, [sentTo, mode, emailEnabled, suspended, inline]);
 
   function clearMessages() {
     setError('');

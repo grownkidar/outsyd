@@ -12,6 +12,7 @@ export const collections = [
 export type Collection = typeof collections[number][0];
 export type CheckoutAvailability = {card:boolean;eth:boolean;liveCard:boolean};
 export const eventSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const promoterSlugPattern = /^[a-z0-9_]{3,24}$/;
 
 export type DiscoverFilters = {q?:string;city?:string;category?:string;collection?:string};
 
@@ -40,6 +41,10 @@ export function eventHref(slug:string,tier?:string,quantity=1,from?:string) {
   return '/events/'+encodeURIComponent(slug)+(query.size ? '?'+query.toString() : '');
 }
 
+export function promoterProfileHref(slug:string,from:string) {
+  return '/p/'+encodeURIComponent(slug)+'?'+new URLSearchParams({from}).toString();
+}
+
 export type Event = {
   id: string;
   slug: string;
@@ -53,13 +58,17 @@ export type Event = {
   category: string;
   image_url: string;
   featured: boolean;
+  featurePriority?: number;
+  hasAvailableTickets?: boolean;
   sandbox?: boolean;
   is_test?: boolean;
   max_tickets_per_user?: number;
   rating?: number | null;
+  communityRating?: number | null;
+  ratingCount?: number;
   promoter_free_listing?: boolean;
   collections?: Collection[];
-  promoter?: {slug:string;name:string;badge:import('./organizer').ProBadgeState|null;premium:boolean};
+  promoter?: {slug:string;name:string;badge:import('./organizer').ProBadgeState|null;premium:boolean;avatar:string|null};
   ticket_types: Tier[];
 };
 

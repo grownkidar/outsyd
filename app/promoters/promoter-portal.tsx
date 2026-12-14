@@ -25,12 +25,14 @@ function downloadReceipt(payment:ProBilling['history'][number]) {
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-export function PromoterPortal({reference,showPlans}:{reference?:string;showPlans:boolean}) {
+type PortalProps = {reference?:string;showPlans:boolean;showProfile:boolean};
+
+export function PromoterPortal(props:PortalProps) {
   const {accountId} = useAccount();
-  return <AccountPromoterPortal key={accountId} reference={reference} showPlans={showPlans}/>;
+  return <AccountPromoterPortal key={accountId} {...props}/>;
 }
 
-function AccountPromoterPortal({reference,showPlans}:{reference?:string;showPlans:boolean}) {
+function AccountPromoterPortal({reference,showPlans,showProfile}:PortalProps) {
   const {api,accountId} = useAccount();
   const router = useRouter();
   const [billing,setBilling] = useState<ProBilling>();
@@ -106,6 +108,7 @@ function AccountPromoterPortal({reference,showPlans}:{reference?:string;showPlan
   const restricted = registration && ['suspended','revoked','rejected'].includes(registration.state);
   const submitted = registration && registration.state!=='not_started';
   const paid = billing?.access && billing.access.plan!=='free' ? billing.access : null;
+  const canManage = billing?.renewing || paid?.source==='paystack';
 
   return <>
     {error && <div className="pro-billing-message" role="alert"><p>{error}</p>
@@ -119,7 +122,7 @@ function AccountPromoterPortal({reference,showPlans}:{reference?:string;showPlan
       {restricted && <p role="status">Your promoter account is restricted. <Link className="plain" href="/contact-support">Contact support</Link></p>}
       {registration.note && <p>{registration.note}</p>}
       {!registration.available && <p className="notice">Promoter registration is currently unavailable.</p>}
-      {paid && restricted && <button className="button secondary" disabled={busy} onClick={()=>go({action:'manage'})}>Manage subscription</button>}
+      {canManage && restricted && <button className="button secondary" disabled={busy} onClick={()=>go({action:'manage'})}>Manage subscription</button>}
     </section>}
     {registration?.available && (registration.state==='not_started' || registration.state==='additional_information_required') &&
       <OrganizerForm details={registration.details} busy={busy} submit={register}/>}
@@ -130,10 +133,11 @@ function AccountPromoterPortal({reference,showPlans}:{reference?:string;showPlan
       <button className="plain" onClick={refresh}>Check payment</button>
     </div>}
     {billing?.access && approved && !showPlans && <PromoterWorkspace key={billing.access.plan}
-      access={billing.access} test={billing.domain==='test'} onManage={()=>go({action:'manage'})} managing={busy}/>}
+      access={billing.access} test={billing.domain==='test'} showProfile={showProfile}
+      onManage={canManage ? ()=>go({action:'manage'}) : undefined} managing={busy}/>}
     {billing && approved && (!billing.access || showPlans) && <>
       {showPlans && billing.access && <Link className="plain pro-back-workspace" href="/promoters">Back to workspace</Link>}
-      {(billing.renewing || paid) && <div className="pro-billing-message">
+      {canManage && <div className="pro-billing-message">
         <p>To change plans, turn off renewal in Paystack. You can choose a different plan after your current paid period ends.</p>
         <button className="button secondary" disabled={busy} onClick={()=>go({action:'manage'})}>Manage subscription</button>
       </div>}

@@ -48,6 +48,13 @@ async function getMembership(did:string) {
   return data as Membership|null;
 }
 
+async function getProGrant(did:string,domain:Domain) {
+  const {data,error} = await db().from('pro_premium_access_grants').select('plan,expires_at')
+    .eq('privy_did',did).eq('domain',domain).is('revoked_at',null).gt('expires_at',new Date().toISOString()).maybeSingle();
+  if (error) throw error;
+  return data as {plan:ProPlan;expires_at:string}|null;
+}
+
 async function proDisclosure(did:string):Promise<boolean|null> {
   const {data,error} = await db().from('pro_disclosure_acknowledgements').select('accepted')
     .eq('privy_did',did).eq('disclosure_version',earlyAccessDisclosure).maybeSingle();
@@ -71,8 +78,9 @@ export async function proStatus(did:string) {
     annually:billingReady && validCode(providerPlan(id,'annually'),'PLN'),
   }]));
   if (!hasHostedDatabase()) return {access:null as ProAccess,pending:null,available,domain,renewing:false,disclosureAccepted:null,registration:registrationStatus(null),badge:null,history:[]};
-  const [membership,open,registration,badge,history,verification,disclosureAccepted] = await Promise.all([
-    getMembership(did),db().from('pro_checkouts').select('id,plan,cycle').eq('privy_did',did).eq('domain',domain).is('paid_at',null).maybeSingle(),
+  const [membership,grant,open,registration,badge,history,verification,disclosureAccepted] = await Promise.all([
+    getMembership(did),getProGrant(did,domain),
+    db().from('pro_checkouts').select('id,plan,cycle').eq('privy_did',did).eq('domain',domain).is('paid_at',null).maybeSingle(),
     promoterRegistration(did,domain),
     db().rpc('outsyd_promoter_badge',{p_did:did,p_domain:domain}),
     db().from('pro_payments').select('reference,amount,paid_at,reversed_at,pro_checkouts!inner(privy_did,domain)')
@@ -83,11 +91,15 @@ export async function proStatus(did:string) {
   if (open.error) throw open.error;
   if (badge.error) throw badge.error;
   if (history.error) throw history.error;
-  const access:ProAccess = membership && Date.parse(membership.paid_until)>Date.now() ? {
-    plan:membership.plan,cycle:membership.cycle,paidUntil:membership.paid_until,status:membership.provider_status,
+  const paid = membership && Date.parse(membership.paid_until)>Date.now() ? membership : null;
+  const useGrant = grant && (!paid || (grant.plan==='premium' && paid.plan!=='premium'));
+  const access:ProAccess = useGrant ? {plan:grant.plan,source:'grant',paidUntil:grant.expires_at} : paid ? {
+    plan:paid.plan,source:'paystack',cycle:paid.cycle,paidUntil:paid.paid_until,status:paid.provider_status,
   } : registration?.free_activated_at && registration.organizer_status==='approved' ? {plan:'free'} : null;
   return {access,pending:open.data ? {...open.data,reference:proReferencePrefix+open.data.id} : null,available,domain,
-    registration:registrationStatus(registration),badge:badge.data,verification,disclosureAccepted,administrator:isOrganizerAdmin(did),
+    registration:registrationStatus(registration),badge:badge.data,
+    verification:badge.data?.startsWith('waived_') ? {...verification,deadline:null,status:'waived'} : verification,
+    disclosureAccepted,administrator:isOrganizerAdmin(did),
     history:history.data.map(({reference,amount,paid_at,reversed_at})=>({reference,amount,paid_at,reversed_at})),
     renewing:Boolean(membership && ['active','attention'].includes(membership.provider_status ?? ''))};
 }
@@ -112,6 +124,7 @@ export async function startProCheckout(did:string,plan:ProPlan,cycle:BillingCycl
   }
   const amount = proPrice(proPlans.find(({id})=>id===plan)!.monthlyKobo,cycle);
   await requireOrganizer(did,domain);
+  if (await getProGrant(did,domain)) throw new RequestError('Your complimentary Outsyd Pro access is already active.',409);
   const [gateway,email] = await Promise.all([gatewayPlan(code),linkedEmail(did),requireCompletedProfile(did)]);
   if (gateway.plan_code!==code || gateway.amount!==amount || gateway.currency!=='NGN' || gateway.domain!==domain || gateway.interval!==cycle) {
     throw new RequestError('This Paystack plan has a different price, currency, or billing interval.',503);
