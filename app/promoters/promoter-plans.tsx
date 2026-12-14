@@ -1,39 +1,31 @@
 'use client';
 
-import { useLayoutEffect,useState } from 'react';
+import { useState } from 'react';
 import { Check } from 'lucide-react';
 import { money } from '@/lib/catalog';
-import { earlyAccessDisclosure } from '@/lib/organizer';
 import { freeProPlan,proPlans,proPrice,type BillingCycle,type ProAccess,type ProPlan } from '@/lib/pro-plans';
-import { useAccount } from '../account';
 
 const cards = [freeProPlan,...proPlans] as const;
 
-export function PromoterPlans({available,pending,busy,renewing,active,onFree,onSubscribe}:{
+export function PromoterPlans({available,pending,busy,renewing,active,disclosureAccepted,onDisclosure,onFree,onSubscribe}:{
   available:Record<ProPlan,Record<BillingCycle,boolean>>;pending:{plan:ProPlan;cycle:BillingCycle}|null;
-  busy:boolean;renewing:boolean;active:ProAccess;onFree:()=>void;onSubscribe:(plan:ProPlan,cycle:BillingCycle)=>void;
+  busy:boolean;renewing:boolean;active:ProAccess;disclosureAccepted:boolean|null;
+  onDisclosure:(accepted:boolean)=>Promise<void>;onFree:()=>void;onSubscribe:(plan:ProPlan,cycle:BillingCycle)=>void;
 }) {
-  const {accountId} = useAccount();
   const [selection,setCycle] = useState<BillingCycle>('monthly');
-  const [accepted,setAccepted] = useState(false);
-  const acceptanceKey = accountId ? `outsyd:pro-disclosure:${earlyAccessDisclosure}:${accountId}` : null;
+  const [savingDisclosure,setSavingDisclosure] = useState<boolean|null>(null);
+  const [disclosureError,setDisclosureError] = useState('');
+  const accepted = savingDisclosure ?? disclosureAccepted ?? false;
   const cycle = pending?.cycle ?? selection;
   const unit = cycle === 'annually' ? 'year' : 'month';
   const paid = active && active.plan!=='free';
 
-  useLayoutEffect(()=>{
-    let saved = false;
-    try { saved = Boolean(acceptanceKey && localStorage.getItem(acceptanceKey)==='accepted'); } catch {}
-    setAccepted(saved);
-  },[acceptanceKey]);
-
-  function changeAcceptance(checked:boolean) {
-    setAccepted(checked);
-    if (!acceptanceKey) return;
-    try {
-      if (checked) localStorage.setItem(acceptanceKey,'accepted');
-      else localStorage.removeItem(acceptanceKey);
-    } catch {}
+  async function changeAcceptance(checked:boolean) {
+    setSavingDisclosure(checked);
+    setDisclosureError('');
+    try { await onDisclosure(checked); }
+    catch { setDisclosureError('Could not save your choice. Please try again.'); }
+    finally { setSavingDisclosure(null); }
   }
 
   return <section className="pro-plans" aria-labelledby="pro-plans-title">
@@ -67,7 +59,7 @@ export function PromoterPlans({available,pending,busy,renewing,active,onFree,onS
             {isActive ? <p className="pro-active pro-card-active">Active</p>
               : isFree ? <button className="button secondary" type="button" disabled={busy || Boolean(paid)} onClick={onFree}>Choose Free</button>
                 : <button className={'button '+(id==='premium' ? 'primary' : 'secondary')} type="button"
-                  disabled={!accepted || busy || renewing || Boolean(paid) || !available[id][cycle] || Boolean(pending && pending.plan!==id)}
+                  disabled={!accepted || savingDisclosure!==null || busy || renewing || Boolean(paid) || !available[id][cycle] || Boolean(pending && pending.plan!==id)}
                   onClick={()=>onSubscribe(id,cycle)}>{pending?.plan===id ? 'Resume checkout' : 'Subscribe to '+plan.name}</button>}
             <p className="pro-plan-headline">{plan.headline}</p>
             <ul>{plan.benefits.map(benefit=><li key={benefit}><Check size={16} aria-hidden="true"/>{benefit}</li>)}</ul>
@@ -78,7 +70,9 @@ export function PromoterPlans({available,pending,busy,renewing,active,onFree,onS
     {!available.basic[cycle] && !available.premium[cycle] && <p className="notice">Paid checkout will be available once Paystack is connected.</p>}
     <div className="profile-panel pro-panel stack">
       <p>Paid features and the Early Access checkmark activate after Paystack confirms payment. Once official identity verification is available, you’ll need to complete it to retain your checkmark.</p>
-      <label className="choice"><input type="checkbox" checked={accepted} onChange={event=>changeAcceptance(event.target.checked)}/> I understand the Early Access terms.</label>
+      <label className="choice"><input type="checkbox" checked={accepted} disabled={busy || savingDisclosure!==null}
+        onChange={event=>void changeAcceptance(event.target.checked)}/> I understand the Early Access terms.</label>
+      {disclosureError && <p className="danger" role="alert">{disclosureError}</p>}
     </div>
   </section>;
 }

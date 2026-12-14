@@ -71,6 +71,20 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
     assert.equal(await workspacePlan(basic),'basic');
     assert.equal(await workspacePlan(free),'free');
     assert.equal(await workspacePlan(free,'live'),null);
+    const disclosureFor = (did,version='pro-early-access-2026-12')=>sql.query(
+      'select accepted from pro_disclosure_acknowledgements where privy_did=$1 and disclosure_version=$2',[did,version]);
+    const restoreDisclosure = `insert into pro_disclosure_acknowledgements (privy_did,disclosure_version,accepted)
+      values ($1,'pro-early-access-2026-12',true) on conflict (privy_did,disclosure_version) do nothing`;
+    assert.deepEqual((await disclosureFor(free)).rows,[]);
+    await sql.query(restoreDisclosure,[free]);
+    assert.deepEqual((await disclosureFor(free)).rows,[{accepted:true}]);
+    assert.deepEqual((await disclosureFor(basic)).rows,[]);
+    assert.deepEqual((await disclosureFor(free,'next-version')).rows,[]);
+    await sql.query(`insert into pro_disclosure_acknowledgements (privy_did,disclosure_version,accepted)
+      values ($1,'pro-early-access-2026-12',false)
+      on conflict (privy_did,disclosure_version) do update set accepted=excluded.accepted`,[free]);
+    await sql.query(restoreDisclosure,[free]);
+    assert.deepEqual((await disclosureFor(free)).rows,[{accepted:false}]);
     const draft = {...eventDetails,slug:'free-draft',published:false};
     const freeEvent = (await save(free,draft,null,'[]')).rows[0].id;
     await save(free,{...draft,title:'Updated draft'},freeEvent,'[]');
@@ -171,6 +185,7 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
     await assert.rejects(checkin(staff,premiumEvent),/unavailable for this account/);
     await sql.exec('reset role; set role anon;');
     await assert.rejects(sql.query('select * from pro_memberships'),/permission denied/);
+    await assert.rejects(sql.query('select * from pro_disclosure_acknowledgements'),/permission denied/);
     await assert.rejects(sql.query('select * from promoter_registrations'),/permission denied/);
     await assert.rejects(workspacePlan(free),/permission denied/);
     await assert.rejects(entitlement(premium),/permission denied/);

@@ -48,6 +48,21 @@ async function getMembership(did:string) {
   return data as Membership|null;
 }
 
+async function proDisclosure(did:string):Promise<boolean|null> {
+  const {data,error} = await db().from('pro_disclosure_acknowledgements').select('accepted')
+    .eq('privy_did',did).eq('disclosure_version',earlyAccessDisclosure).maybeSingle();
+  if (error) throw error;
+  return data?.accepted ?? null;
+}
+
+export async function saveProDisclosure(did:string,accepted:boolean,restore=false) {
+  const {data,error} = await db().from('pro_disclosure_acknowledgements').upsert({
+    privy_did:did,disclosure_version:earlyAccessDisclosure,accepted,updated_at:new Date().toISOString(),
+  },{onConflict:'privy_did,disclosure_version',ignoreDuplicates:restore}).select('accepted').maybeSingle();
+  if (error) throw error;
+  return {disclosureAccepted:data?.accepted ?? await proDisclosure(did)};
+}
+
 export async function proStatus(did:string) {
   const domain = proDomain();
   const billingReady = Boolean(hasHostedDatabase() && process.env.PAYSTACK_SECRET_KEY && process.env.APP_URL && process.env.PRIVY_APP_SECRET);
@@ -55,14 +70,15 @@ export async function proStatus(did:string) {
     monthly:billingReady && validCode(providerPlan(id,'monthly'),'PLN'),
     annually:billingReady && validCode(providerPlan(id,'annually'),'PLN'),
   }]));
-  if (!hasHostedDatabase()) return {access:null as ProAccess,pending:null,available,domain,renewing:false,registration:registrationStatus(null),badge:null,history:[]};
-  const [membership,open,registration,badge,history,verification] = await Promise.all([
+  if (!hasHostedDatabase()) return {access:null as ProAccess,pending:null,available,domain,renewing:false,disclosureAccepted:null,registration:registrationStatus(null),badge:null,history:[]};
+  const [membership,open,registration,badge,history,verification,disclosureAccepted] = await Promise.all([
     getMembership(did),db().from('pro_checkouts').select('id,plan,cycle').eq('privy_did',did).eq('domain',domain).is('paid_at',null).maybeSingle(),
     promoterRegistration(did,domain),
     db().rpc('outsyd_promoter_badge',{p_did:did,p_domain:domain}),
     db().from('pro_payments').select('reference,amount,paid_at,reversed_at,pro_checkouts!inner(privy_did,domain)')
       .eq('pro_checkouts.privy_did',did).eq('pro_checkouts.domain',domain).order('paid_at',{ascending:false}).limit(30),
     identitySummary(did,domain),
+    proDisclosure(did),
   ]);
   if (open.error) throw open.error;
   if (badge.error) throw badge.error;
@@ -71,7 +87,7 @@ export async function proStatus(did:string) {
     plan:membership.plan,cycle:membership.cycle,paidUntil:membership.paid_until,status:membership.provider_status,
   } : registration?.free_activated_at && registration.organizer_status==='approved' ? {plan:'free'} : null;
   return {access,pending:open.data ? {...open.data,reference:proReferencePrefix+open.data.id} : null,available,domain,
-    registration:registrationStatus(registration),badge:badge.data,verification,administrator:isOrganizerAdmin(did),
+    registration:registrationStatus(registration),badge:badge.data,verification,disclosureAccepted,administrator:isOrganizerAdmin(did),
     history:history.data.map(({reference,amount,paid_at,reversed_at})=>({reference,amount,paid_at,reversed_at})),
     renewing:Boolean(membership && ['active','attention'].includes(membership.provider_status ?? ''))};
 }

@@ -31,7 +31,7 @@ export function PromoterPortal({reference,showPlans}:{reference?:string;showPlan
 }
 
 function AccountPromoterPortal({reference,showPlans}:{reference?:string;showPlans:boolean}) {
-  const {api} = useAccount();
+  const {api,accountId} = useAccount();
   const router = useRouter();
   const [billing,setBilling] = useState<ProBilling>();
   const [error,setError] = useState('');
@@ -45,11 +45,26 @@ function AccountPromoterPortal({reference,showPlans}:{reference?:string;showPlan
     const controller = new AbortController();
     const {signal} = controller;
     let timer:ReturnType<typeof setTimeout>;
+    async function restoreDisclosure<T extends ProBilling>(result:T) {
+      if (!accountId || signal.aborted) return result;
+      const key = `outsyd:pro-disclosure:${earlyAccessDisclosure}:${accountId}`;
+      try {
+        if (localStorage.getItem(key)!=='accepted') return result;
+        if (result.disclosureAccepted===null) {
+          const saved = await action<Pick<ProBilling,'disclosureAccepted'>>({
+            action:'disclosure',version:earlyAccessDisclosure,accepted:true,restore:true,
+          },signal);
+          result = {...result,...saved};
+        }
+        if (!signal.aborted && result.disclosureAccepted!==null) localStorage.removeItem(key);
+      } catch { /* Retry restoring the previous choice on the next visit. */ }
+      return result;
+    }
     async function load(attempt=0) {
       try {
-        const result = reference
+        const result = await restoreDisclosure(reference
           ? await action<ProBilling & {status:string}>({action:'verify',reference},signal)
-          : await api<ProBilling>('/api/pro-billing',{signal});
+          : await api<ProBilling>('/api/pro-billing',{signal}));
         if (signal.aborted) return;
         setBilling(result);
         if ('status' in result && result.status==='pending' && attempt<4) timer=setTimeout(()=>void load(attempt+1),3000);
@@ -58,7 +73,7 @@ function AccountPromoterPortal({reference,showPlans}:{reference?:string;showPlan
         setError(cause instanceof Error ? cause.message : 'Could not load Outsyd Pro.');
         if (reference) {
           try {
-            const result = await api<ProBilling>('/api/pro-billing',{signal});
+            const result = await restoreDisclosure(await api<ProBilling>('/api/pro-billing',{signal}));
             if (!signal.aborted) setBilling(result);
           } catch {}
         }
@@ -66,7 +81,7 @@ function AccountPromoterPortal({reference,showPlans}:{reference?:string;showPlan
     }
     void load();
     return ()=>{controller.abort();clearTimeout(timer);};
-  },[action,api,reference,retry]);
+  },[accountId,action,api,reference,retry]);
 
   const refresh = ()=>{setError('');setRetry(value=>value+1);};
 
@@ -77,6 +92,10 @@ function AccountPromoterPortal({reference,showPlans}:{reference?:string;showPlan
     finally {setBusy(false);}
   }
   const go = (body:object)=>void run<{url:string}>(body,({url})=>window.location.assign(url));
+  async function changeDisclosure(accepted:boolean) {
+    const result = await action<Pick<ProBilling,'disclosureAccepted'>>({action:'disclosure',version:earlyAccessDisclosure,accepted});
+    setBilling(current=>current && {...current,...result});
+  }
   const register = (organizer:Organizer)=>void run<ProBilling>({action:'register',terms:organizerTermsVersion,organizer},setBilling);
   const chooseFree = ()=>void run<ProBilling>({action:'free'},result=>{
     setBilling(result);
@@ -120,7 +139,7 @@ function AccountPromoterPortal({reference,showPlans}:{reference?:string;showPlan
       </div>}
       {billing.domain==='test' && <p className="notice">Paystack test mode. Use a test card for this workspace.</p>}
       <PromoterPlans available={billing.available} pending={billing.pending} busy={busy} renewing={billing.renewing}
-        active={billing.access} onFree={chooseFree}
+        active={billing.access} disclosureAccepted={billing.disclosureAccepted} onDisclosure={changeDisclosure} onFree={chooseFree}
         onSubscribe={(plan,cycle)=>go({action:'checkout',plan,cycle,disclosure:earlyAccessDisclosure})}/>
     </>}
     {billing?.history.length ? <details className="profile-panel pro-panel">

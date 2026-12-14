@@ -50,6 +50,7 @@ export type ProBilling = {
   available:Record<ProPlan,Record<BillingCycle,boolean>>;
   domain:'live'|'test';
   renewing:boolean;
+  disclosureAccepted:boolean|null;
   registration:{available:boolean;state:OrganizerStatus;details:Organizer|null;note?:string|null};
   badge:ProBadgeState|null;
   administrator?:boolean;
