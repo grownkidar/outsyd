@@ -112,6 +112,13 @@ Basic includes up to five upcoming published events and one admission per buyer 
 
 The configured Paystack business receives both Pro subscriptions and NGN ticket revenue. Promoter ticket proceeds require a separate payout process. Refunded or disputed Pro subscriptions require an operator to review the paid-through date in Supabase and the renewal status in Paystack.
 
+## Device notifications
+
+1. Apply `20261215195336_web_push_delivery.sql` to the Supabase project used by the deployment. It stores browser subscriptions and records delivered notices per device. `20261215184153_workspace_maintenance.sql` is the separate migration for the admin maintenance switch.
+2. Run `npx web-push generate-vapid-keys` once per deployment origin and put the key pair in `OUTSYD_WEB_PUSH_PUBLIC_KEY` and `OUTSYD_WEB_PUSH_PRIVATE_KEY`. Generate a separate random secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` for `OUTSYD_WEB_PUSH_CRON_SECRET`. Store the values in Netlify's server environment or an ignored `.env.local` for local testing. Keep the private key and scheduler secret out of Git. Reuse the key pair on redeployments so current device subscriptions continue to work. [Web Push key generation](https://github.com/web-push-libs/web-push#command-line)
+3. Set `APP_URL` to the deployed HTTPS origin. After you publish on Netlify, `web-push-schedule` checks for new alerts every minute. For isolated local testing, call `POST /api/push/deliver` with `Authorization: Bearer <OUTSYD_WEB_PUSH_CRON_SECRET>` after enrolling a test device. Test and live deliveries follow the deployment's Paystack mode. [Netlify scheduled functions](https://docs.netlify.com/build/functions/scheduled-functions/)
+4. Sign in and select **Allow notifications**, or open **Settings → Notifications → Notifications on this device**. Ticket updates and new event alerts default to on. Existing preferences carry over. Each device needs permission, and lock-screen visibility follows the operating system settings. On iPhone and iPad, open Outsyd from the Home Screen before allowing notifications. [Apple Web Push documentation](https://developer.apple.com/documentation/usernotifications/sending-web-push-notifications-in-web-apps-and-browsers)
+
 ## Operations
 
 - A reservation lasts up to 30 minutes. A payment received outside its reservation window, or verified after a seat is already taken, is recorded as `payment_review`. Review those rows against the provider and arrange refunds manually. Chargebacks and refunds also require operator follow-up. The app doesn't issue automatic refunds or cancel an existing NFT.

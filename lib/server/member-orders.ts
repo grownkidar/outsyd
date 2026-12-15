@@ -3,19 +3,26 @@ import { receivedTicketId,type TicketOrder } from '@/lib/ticket-view';
 import { isUndisclosedLocation } from '@/lib/catalog';
 import { db } from './db';
 import { localOrders } from './local-tickets';
-import { hasHostedDatabase,localTestingEnabled } from './mode';
+import { hasHostedDatabase,localTestingEnabled,paystackTestMode } from './mode';
 import { linkedWalletAddresses } from './auth';
 
-const orderFields = 'id,privy_did,method,status,expires_at,paid_at,checkout_url,wallet_address,quantity,created_at,ticket_types(name,events(title,starts_at,ends_at,venue,city,image_url,ticket_transfers_allowed,countdown_enabled))';
+const orderFields = 'id,privy_did,method,status,expires_at,paid_at,checkout_url,wallet_address,quantity,created_at,ticket_types(name,events(id,slug,published,is_test,title,starts_at,ends_at,venue,city,image_url,ticket_transfers_allowed,countdown_enabled))';
 const issuedTicketFields = `id,owner_wallet,chain_id,contract_address,token_id,mint_hash,minted_at,orders!inner(${orderFields})`;
 const ticketFields = `${issuedTicketFields},promoter_checkins(checked_in_at),ticket_transfers(id,status,to_wallet,message,confirmed_at)`;
-type Payment = Omit<TicketOrder,'tickets'> & {created_at:string;privy_did:string};
+type TicketEvent = NonNullable<NonNullable<TicketOrder['ticket_types']>['events']>;
+type Payment = Omit<TicketOrder,'tickets'|'ticket_types'> & {created_at:string;privy_did:string;
+  ticket_types?:{name:string;events?:TicketEvent & {published:boolean;is_test:boolean}}};
 type Transfer = {id:string;status:string;to_wallet:string;message:string|null;confirmed_at:string|null};
 type IssuedTicket = NonNullable<TicketOrder['tickets']> & {id:string;owner_wallet:string;orders:Payment};
 type OwnedTicket = IssuedTicket & {ticket_transfers:Transfer[];promoter_checkins:{checked_in_at:string}|null};
 type SentTransfer = {id:string;confirmed_at:string;to_wallet:string;tx_hash:string|null;tickets:IssuedTicket};
 
-function privatePayment({privy_did:_owner,created_at:_created,...payment}:Payment) { return payment; }
+function privatePayment({privy_did:_owner,created_at:_created,ticket_types,...payment}:Payment) {
+  if (!ticket_types?.events) return {...payment,ticket_types};
+  const {published,is_test,slug,...details} = ticket_types.events;
+  return {...payment,ticket_types:{name:ticket_types.name,
+    events:{...details,slug:published && is_test===paystackTestMode() ? slug : undefined}}};
+}
 
 export async function memberOrders(did:string): Promise<TicketOrder[]> {
   if (localTestingEnabled()) return localOrders(did);

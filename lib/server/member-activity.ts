@@ -1,24 +1,29 @@
 import 'server-only';
 import { emptyActivity,type Activity,type Notice } from '@/lib/activity';
 import { eventHref } from '@/lib/catalog';
+import { liveEventNotices } from '@/lib/live-event-notices';
 import { canFulfillCollectibles,memberCollectibles } from './collectibles';
 import { memberOrders } from './member-orders';
 import { readMemberSettings } from './member-settings';
 import { getProfile } from './profiles';
-import { storefrontCatalog } from './storefront-catalog';
+import { ongoingEvents,storefrontCatalog } from './storefront-catalog';
 import { db } from './db';
 import { hasHostedDatabase } from './mode';
 import { proDomain } from './pro-billing';
 
-export async function memberActivity(did:string):Promise<Activity> {
+export async function memberActivity(did:string,homeCity='',channel:'in-app'|'push'='in-app'):Promise<Activity> {
   const {preferences,readThrough,deactivated} = await readMemberSettings(did);
   if (deactivated) return {...emptyActivity,preferences,deactivated};
-  const [orders,offers,canFulfill,eventCatalog,profile,proNotices] = await Promise.all([
-    memberOrders(did),memberCollectibles(did),canFulfillCollectibles(did),
+  const push = channel==='push';
+  const domain = proDomain();
+  const [orders,offers,canFulfill,eventCatalog,profile,proNotices,currentEvents] = await Promise.all([
+    !push || preferences.tickets || preferences.eventEnded ? memberOrders(did) : [],
+    push ? [] : memberCollectibles(did),push ? false : canFulfillCollectibles(did),
     preferences.eventNews ? storefrontCatalog() : Promise.resolve(null),
-    preferences.eventNews && (preferences.localEventsOnly || preferences.interestsOnly)
+    preferences.eventNews && (!homeCity || preferences.localEventsOnly || preferences.interestsOnly)
       ? getProfile(did,{includeAvatar:false}) : Promise.resolve(null),
-    hasHostedDatabase() ? db().rpc('outsyd_pro_notices',{p_did:did,p_domain:proDomain()}) : null,
+    !push && hasHostedDatabase() ? db().rpc('outsyd_pro_notices',{p_did:did,p_domain:domain}) : null,
+    preferences.eventNews || preferences.tickets ? ongoingEvents() : [],
   ]);
   const notices = new Map<string,Notice>();
   const now = Date.now();
@@ -36,22 +41,27 @@ export async function memberActivity(did:string):Promise<Activity> {
 
   for (const item of eventCatalog?.events ?? []) {
     if (!item.published_at) continue;
-    if (preferences.localEventsOnly && item.city.trim().toLowerCase() !== profile?.city.trim().toLowerCase()) continue;
+    if (push && (item.preview_only || Boolean(item.is_test)!==(domain==='test'))) continue;
+    const localCity = push ? homeCity || profile?.city : profile?.city;
+    if (preferences.localEventsOnly && item.city.trim().toLowerCase() !== localCity?.trim().toLowerCase()) continue;
     if (preferences.interestsOnly && !profile?.interests.includes(item.category)) continue;
     add({id:'event:'+item.id,kind:'event',title:'New event',detail:item.title,date:item.published_at,href:eventHref(item.slug)});
   }
+  for (const notice of liveEventNotices(currentEvents,eventCatalog?.events ?? [],orders,homeCity || profile?.city || '',
+    preferences.eventNews && eventCatalog?.unavailable===false,preferences.tickets,domain==='test',now)) add(notice);
 
   for (const order of orders) {
     const event = order.ticket_types?.events;
+    if (push && !event?.slug) continue;
     const eventTitle = event?.title ?? 'Your Outsyd event';
     const href = '/tickets?'+(order.sent_transfer ? 'tab=history&' : '')+'ticket='+order.id;
-    if (preferences.payments && order.paid_at && order.method !== 'grant') {
+    if (!push && preferences.payments && order.paid_at && order.method !== 'grant') {
       const title = order.status === 'payment_review' ? 'Payment under review' : 'Payment confirmed';
       add({id:'payment:'+(order.payment_order_id ?? order.id),kind:'payment',title,detail:eventTitle,date:order.paid_at,href});
     }
     if (preferences.tickets && order.received_transfer) {
       const {id,message,confirmed_at} = order.received_transfer;
-      add({id:'transfer:'+id,kind:'ticket',title:'Ticket received',detail:message ? eventTitle+' · '+message : eventTitle,date:confirmed_at,href});
+      add({id:'transfer:'+id,kind:'ticket',title:'Ticket received',detail:!push && message ? eventTitle+' · '+message : eventTitle,date:confirmed_at,href});
     } else if (preferences.tickets && order.tickets?.minted_at && !order.sent_transfer) {
       add({id:'ticket:'+order.id,kind:'ticket',title:'Your ticket is ready',detail:eventTitle,date:order.tickets.minted_at,href});
     }

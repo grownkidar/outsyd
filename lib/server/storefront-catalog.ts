@@ -2,12 +2,24 @@ import 'server-only';
 import { unstable_cache } from 'next/cache';
 import { demoEvents } from '@/lib/catalog';
 import { testEvent } from '@/lib/test-event';
-import { catalog,catalogueEvents,db,publishedEvent,required } from './db';
+import { catalog,catalogueEvents,db,ongoingEventRows,publishedEvent,required } from './db';
 import { checkoutAvailability,hasHostedDatabase,localTestingEnabled,paystackTestMode } from './mode';
 
 export const storefrontCatalogTag = 'outsyd-event-catalog-rows';
 const cachedCatalog = unstable_cache(async (_projectUrl:string,test:boolean) => catalog(test),[storefrontCatalogTag],{revalidate:20,tags:[storefrontCatalogTag]});
 const cachedEvent = unstable_cache(async (_projectUrl:string,slug:string,test:boolean) => publishedEvent(slug,test),['outsyd-event-detail-row'],{revalidate:20});
+const cachedOngoing = unstable_cache(async (_projectUrl:string,test:boolean) => {
+  const events = await catalogueEvents(await ongoingEventRows(new Date().toISOString(),test));
+  if (!events.length) return [];
+  const {data,error} = await db().rpc('outsyd_events_with_ticket_availability',{p_events:events.map(({id})=>id)});
+  if (error) return events.map(event=>({...event,hasAvailableTickets:false}));
+  const available = new Set(data.map(({event_id}:{event_id:string})=>event_id));
+  return events.map(event=>({...event,hasAvailableTickets:available.has(event.id)}));
+},['outsyd-ongoing-events'],{revalidate:15,tags:[storefrontCatalogTag]});
+
+export async function ongoingEvents() {
+  return hasHostedDatabase() ? cachedOngoing(required('SUPABASE_URL'),paystackTestMode()).catch(()=>[]) : [];
+}
 
 export function localCatalogPreview() {
   return process.env.OUTSYD_LOCAL_TESTING==='1' && !process.env.PAYSTACK_SECRET_KEY?.trim().startsWith('sk_live_')

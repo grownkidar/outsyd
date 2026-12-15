@@ -10,6 +10,7 @@ import { requireCompletedProfile } from './profiles';
 import { isOrganizerAdmin,promoterRegistration,registrationStatus,requireOrganizer } from './promoter-registration';
 import { earlyAccessDisclosure } from '@/lib/organizer';
 import { identitySummary } from './promoter-identity';
+import { isFinanceReviewer,testPayoutsEnabled } from './payout-mode';
 
 type Domain = 'live'|'test';
 type Purchase = {
@@ -80,6 +81,7 @@ export async function saveProDisclosure(did:string,accepted:boolean,restore=fals
 
 export async function proStatus(did:string) {
   const domain = proDomain();
+  const payoutPreview = testPayoutsEnabled();
   const checkoutBlock = proCheckoutBlock();
   const available = Object.fromEntries(proPlans.map(({id})=>[id,{
     monthly:!checkoutBlock && validCode(providerPlan(id,'monthly'),'PLN'),
@@ -107,7 +109,7 @@ export async function proStatus(did:string) {
   return {access,pending:open.data ? {...open.data,reference:proReferencePrefix+open.data.id} : null,available,checkoutBlock,domain,
     registration:registrationStatus(registration),badge:badge.data,
     verification:badge.data?.startsWith('waived_') ? {...verification,deadline:null,status:'waived'} : verification,
-    disclosureAccepted,administrator:isOrganizerAdmin(did),
+    disclosureAccepted,administrator:isOrganizerAdmin(did),payoutPreview,financeReviewer:payoutPreview && isFinanceReviewer(did),
     history:history.data.map(({reference,amount,paid_at,reversed_at})=>({reference,amount,paid_at,reversed_at})),
     renewing:Boolean(membership && ['active','attention'].includes(membership.provider_status ?? ''))};
 }

@@ -6,6 +6,7 @@ import { ticketRpcUrl } from './ticket-rpc';
 export const hasHostedDatabase = () => Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SECRET_KEY);
 export const localTestingEnabled = () => process.env.OUTSYD_LOCAL_TESTING === '1' && !hasHostedDatabase();
 export const paystackTestMode = () => Boolean(process.env.PAYSTACK_SECRET_KEY?.trim().startsWith('sk_test_'));
+export const ticketFinanceEnabled = () => process.env.OUTSYD_TICKET_FINANCE_ENABLED==='1';
 export const livePaystackOnBaseSepolia = () => process.env.OUTSYD_LIVE_PAYSTACK_BASE_SEPOLIA==='1'
   && ticketChain(process.env.NEXT_PUBLIC_CHAIN_ID)?.id===84532
   && Boolean(process.env.PAYSTACK_SECRET_KEY?.trim().startsWith('sk_live_'));

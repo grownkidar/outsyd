@@ -29,6 +29,7 @@ export type Order = {
   checkout_url: string | null;
   submitted_hash: string | null;
   payment_ref: string | null;
+  ticket_finance_policy?: string | null;
   status: 'pending' | 'paid' | 'payment_review';
   created_at: string;
   expires_at: string;
@@ -80,6 +81,13 @@ export async function catalog(test = paystackTestMode()) {
   return data as EventRow[];
 }
 
+export async function ongoingEventRows(now:string,test:boolean) {
+  const {data,error} = await publishedEvents(test).eq('is_test',test).eq('preview_only',false)
+    .lte('starts_at',now).gt('ends_at',now).order('starts_at',{ascending:false});
+  if (error) throw error;
+  return data as EventRow[];
+}
+
 export async function publishedEvent(slug:string,test = paystackTestMode()) {
   const {data,error} = await publishedEvents(test).eq('slug',slug).maybeSingle();
   if (error) throw error;
@@ -94,7 +102,7 @@ export async function publicPromoter(slug:string) {
     .eq('slug',slug).maybeSingle();
   if (error) throw error;
   if (!profile) return null;
-  const domain = test ? 'test' : 'live';
+  const domain:'test'|'live' = test ? 'test' : 'live';
   const [membership,approval,badge,registration] = await Promise.all([
     database.rpc('outsyd_pro_plan',{p_did:profile.privy_did,p_domain:domain}),
     database.rpc('outsyd_organizer_approved',{p_did:profile.privy_did,p_domain:domain}),
@@ -118,7 +126,7 @@ export async function publicPromoter(slug:string) {
     if (batch.length<pageSize) break;
   }
   if (!membership.data && !events.length) return null;
-  return {name:profile.name,city:profile.city,bio:profile.bio,avatar:promoterAvatarUrl(profile.avatar_object),
+  return {name:profile.name,city:profile.city,bio:profile.bio,avatar:promoterAvatarUrl(profile.avatar_object),domain,
     badge:badge.data,category:registration.data?.category,website:registration.data?.website,social:registration.data?.social,events};
 }
 

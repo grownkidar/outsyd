@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Check, QrCode, Ticket, Wallet } from 'lucide-react';
-import { eventDate,ticketLocationLabel } from '@/lib/catalog';
+import { eventDate,eventHref,ticketLocationLabel } from '@/lib/catalog';
 import { ticketChain,ticketExplorer } from '@/lib/ticket-chains';
 import { ticketCountdownStart, ticketMatches, ticketStatus, type TicketOrder, type TicketTab } from '@/lib/ticket-view';
 import { useAccount } from '../account';
@@ -135,7 +135,7 @@ function TicketCollection({tab,selectedTicket,reference,transfer,available,live}
         const count = key==='collectibles' ? pending : key==='tickets' ? unseenTickets : 0;
         return <Link key={key} href={ticketHref(key)} aria-current={tab === key ? 'page' : undefined} scroll={false}
           aria-label={count>0 ? `${label}, ${count} ${key==='collectibles' ? 'pending' : 'unseen'}` : undefined}>
-          <span>{label}</span>{count>0 && <span className="pending-count" data-wide={count>9 || undefined} aria-hidden="true">{count>99 ? '99+' : count}</span>}
+          <span>{label}</span>{count>0 && <span className="pending-count" aria-hidden="true">{count>99 ? '99+' : count}</span>}
         </Link>;
       })}
     </nav>}
@@ -186,6 +186,8 @@ function transferOpen(order:TicketOrder,now:number) {
 
 function TicketCard({order,tab,now}: {order:TicketOrder;tab:TicketTab;now:number}) {
   const event = order.ticket_types?.events;
+  const eventLink = event?.slug && eventHref(event.slug,undefined,1,ticketHref(tab));
+  const canTransfer = transferOpen(order,now);
   const countdownStart = ticketCountdownStart(order);
   const owned = Boolean(order.tickets?.minted_at && !order.sent_transfer);
   return <div className="ticket-list-entry"><Link className="ticket-list-card" data-owned={owned} href={ticketHref(tab,order.id)}>
@@ -202,7 +204,9 @@ function TicketCard({order,tab,now}: {order:TicketOrder;tab:TicketTab;now:number
       {!order.tickets && (order.quantity ?? 1) > 1 && <span>{order.quantity} tickets</span>}
       <span className={owned ? 'ticket-owned' : 'muted'}>{ticketStatus(order)}{owned && <Check size={14} aria-hidden="true"/>}</span>
     </span>
-  </Link>{transferOpen(order,now) && <Link className="plain ticket-card-transfer" href={ticketHref(tab,order.id,true)}>Transfer ticket</Link>}</div>;
+  </Link>{canTransfer && <Link className="plain ticket-card-transfer" href={ticketHref(tab,order.id,true)}>Transfer ticket</Link>}
+    {eventLink && <Link className="plain ticket-card-transfer" href={eventLink}>View event</Link>}
+  </div>;
 }
 
 function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrder;checking:boolean;refreshPayment:() => void;tab:TicketTab;now:number}) {
@@ -294,6 +298,7 @@ function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrde
     <p className={owned ? 'ticket-owned' : 'muted'}>{canEnter
       ? nft?.chain_id === 31337 ? 'Verified on the local Ethereum test chain' : 'Blockchain verified'
       : ticketStatus(order)}</p>
+    {event?.slug && <Link className="plain ticket-explorer" href={eventHref(event.slug,undefined,1,ticketHref(tab,order.id))}>View event</Link>}
     {canEnter && <div className="ticket-actions">
       {transferOpen(order,now) && <Link className="button secondary" href={ticketHref(tab,order.id,true)}>Transfer ticket</Link>}
       <button className="button primary" type="button" onClick={toggleCode} disabled={qrBusy}>

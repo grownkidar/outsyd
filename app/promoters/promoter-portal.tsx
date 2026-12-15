@@ -4,12 +4,14 @@ import { useCallback,useEffect,useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { money } from '@/lib/catalog';
+import { supportEmailHref } from '@/lib/help';
 import { earlyAccessDisclosure,organizerTermsVersion,type Organizer } from '@/lib/organizer';
 import { proPlans,type ProBilling } from '@/lib/pro-plans';
 import { useAccount } from '../account';
 import { PageSkeleton } from '../page-skeleton';
 import { isVerifiedProBadge,ProBadge } from '../pro-badge';
 import { OrganizerForm } from './organizer-form';
+import { PromoterEarnings } from './promoter-earnings';
 import { PromoterPlans } from './promoter-plans';
 import { PromoterWorkspace } from './promoter-workspace';
 
@@ -25,14 +27,14 @@ function downloadReceipt(payment:ProBilling['history'][number]) {
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-type PortalProps = {reference?:string;showPlans:boolean;showProfile:boolean};
+type PortalProps = {reference?:string;showPlans:boolean;showProfile:boolean;showEarnings:boolean};
 
 export function PromoterPortal(props:PortalProps) {
   const {accountId} = useAccount();
   return <AccountPromoterPortal key={accountId} {...props}/>;
 }
 
-function AccountPromoterPortal({reference,showPlans,showProfile}:PortalProps) {
+function AccountPromoterPortal({reference,showPlans,showProfile,showEarnings}:PortalProps) {
   const {api,accountId} = useAccount();
   const router = useRouter();
   const [billing,setBilling] = useState<ProBilling>();
@@ -117,9 +119,10 @@ function AccountPromoterPortal({reference,showPlans,showProfile}:PortalProps) {
     </div>}
     {!billing && !error && <PageSkeleton variant="promoters"/>}
     {billing?.administrator && <Link className="plain pro-back-workspace" href="/admin/promoters">Promoter management</Link>}
+    {billing?.financeReviewer && <Link className="plain pro-back-workspace" href="/admin/payouts">Finance review</Link>}
     {registration && !approved && (paid || restricted || registration.note || !registration.available) && <section className="profile-panel pro-panel stack">
       {paid && <p className="pro-active">{proPlans.find(plan=>plan.id===paid.plan)?.name} · Active</p>}
-      {restricted && <p role="status">Your promoter account is restricted. <Link className="plain" href="/contact-support">Contact support</Link></p>}
+      {restricted && <p role="status">Your promoter account is restricted. <a className="plain" href={supportEmailHref}>Contact support</a></p>}
       {registration.note && <p>{registration.note}</p>}
       {!registration.available && <p className="notice">Promoter registration is currently unavailable.</p>}
       {canManage && restricted && <button className="button secondary" disabled={busy} onClick={()=>go({action:'manage'})}>Manage subscription</button>}
@@ -132,11 +135,18 @@ function AccountPromoterPortal({reference,showPlans,showProfile}:PortalProps) {
       <p>Payment confirmation is pending. Your paid plan activates when Paystack verifies it.</p>
       <button className="plain" onClick={refresh}>Check payment</button>
     </div>}
-    {billing?.access && approved && !showPlans && <PromoterWorkspace key={billing.access.plan}
-      access={billing.access} test={billing.domain==='test'} showProfile={showProfile}
+    {billing?.access && approved && !showPlans && <PromoterWorkspace key={billing.access.plan+':'+(showEarnings ? 'earnings' : showProfile ? 'profile' : 'events')}
+      access={billing.access} test={billing.domain==='test'} showProfile={showProfile} showEarnings={showEarnings}
+      payoutPreview={billing.payoutPreview}
       onManage={canManage ? ()=>go({action:'manage'}) : undefined} managing={busy}/>}
-    {billing && approved && (!billing.access || showPlans) && <>
+    {billing && approved && !billing.access && showEarnings && <>
+      <Link className="plain pro-back-workspace" href="/promoters?view=plans">Back to plans</Link>
+      {billing.domain==='test' && <p className="notice">Paystack test workspace</p>}
+      <PromoterEarnings payoutPreview={billing.payoutPreview}/>
+    </>}
+    {billing && approved && (!billing.access || showPlans) && !showEarnings && <>
       {showPlans && billing.access && <Link className="plain pro-back-workspace" href="/promoters">Back to workspace</Link>}
+      {!billing.access && <Link className="plain pro-back-workspace" href="/promoters?view=earnings">Earnings &amp; Payouts</Link>}
       {canManage && <div className="pro-billing-message">
         <p>To change plans, turn off renewal in Paystack. You can choose a different plan after your current paid period ends.</p>
         <button className="button secondary" disabled={busy} onClick={()=>go({action:'manage'})}>Manage subscription</button>
@@ -153,7 +163,7 @@ function AccountPromoterPortal({reference,showPlans,showProfile}:PortalProps) {
         {item.reversed_at && ' · Reversed'} <span className="muted">{item.reference}</span>
         {' '}<button className="plain" type="button" onClick={()=>downloadReceipt(item)}>Download receipt</button>
       </li>)}</ul>
-      <Link className="plain" href="/contact-support">Request a receipt or billing help</Link>
+      <a className="plain" href={supportEmailHref}>Request a receipt or billing help</a>
     </details> : null}
   </>;
 }

@@ -58,7 +58,7 @@ export default async function EventPage({params,searchParams}:PageProps) {
   const result = await lookup(slug,Boolean(origin));
   if (!result) return <main className="wrap event-unavailable stack">
     <h1>Event temporarily unavailable</h1>
-    <Link href={backHref} className="plain">Return to {backHref === '/' ? 'Home' : 'Discover'}</Link>
+    <Link href={backHref} className="plain">Return to {backHref.startsWith('/tickets') ? 'My tickets' : backHref === '/' ? 'Home' : 'Discover'}</Link>
   </main>;
   if (!result.event) notFound();
   const startsAt = Date.parse(result.event.starts_at);

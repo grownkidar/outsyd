@@ -10,6 +10,7 @@ import { ChevronRight, Package } from 'lucide-react';
 import type { Preferences } from '@/lib/activity';
 import { useAccount } from '../account';
 import { useActivity } from '../activity';
+import { DeviceNotificationSettings } from '../device-notifications';
 import { Sheet } from '../sheet';
 import { setThemePreference, useThemePreference, type ThemePreference } from '../theme';
 
@@ -66,7 +67,7 @@ export function SettingsPage() {
       </select></label>
     </section>
     <section className="profile-panel" aria-labelledby="notification-settings">
-      <h2 id="notification-settings">Notifications</h2>{preferences(notifications)}
+      <h2 id="notification-settings">Notifications</h2>{preferences(notifications)}<DeviceNotificationSettings/>
     </section>
     <section className="profile-panel" aria-labelledby="event-settings">
       <h2 id="event-settings">Event preferences</h2>{preferences(eventOptions)}

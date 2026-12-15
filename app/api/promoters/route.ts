@@ -5,6 +5,7 @@ import { normalizeUsername,usernamePattern } from '@/lib/profile';
 import { authenticate } from '@/lib/server/auth';
 import { answer,db,RequestError } from '@/lib/server/db';
 import { requireActiveMember } from '@/lib/server/member-settings';
+import { promoterEarnings } from '@/lib/server/promoter-earnings';
 import { attendeeExport,changeTeam,checkInPromoterTicket,createEventActivationLink,distribute,eventActivationReport,eventForActivationLink,eventTools,promoterDashboard,requirePro,saveDiscount,savePromoterAvatar,savePromoterEvent,savePromoterProfile,saveTicketVenue } from '@/lib/server/promoter-workspace';
 import { uploadedWebp } from '@/lib/server/uploaded-image';
 import { createHash } from 'node:crypto';
@@ -47,6 +48,11 @@ export function GET(request:Request) {
     }
     const page = z.coerce.number().int().min(0).max(10000).safeParse(params.get('page') ?? '0');
     if (!page.success) throw new RequestError('Invalid page.',400);
+    if (view==='earnings') {
+      const event = uuid.nullable().safeParse(params.get('event'));
+      if (!event.success) throw new RequestError('Choose an event.',400);
+      return promoterEarnings(did,event.data,page.data);
+    }
     if (view==='activations') {
       const event = uuid.safeParse(params.get('event'));
       if (!event.success) throw new RequestError('Choose an event.',400);

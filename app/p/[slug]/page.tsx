@@ -43,7 +43,9 @@ export default async function PromoterProfilePage({params,searchParams}:{params:
         <section className="profile-panel stack" aria-labelledby="promoter-name">
           <div className="profile-photo">
             <Avatar image={profile.avatar} size={82}/>
-            <div className="profile-name-heading"><h2 id="promoter-name">{profile.name}</h2><ProBadge state={profile.badge} compact/></div>
+            <h2 id="promoter-name" className="promoter-profile-name">
+              {profile.name}<ProBadge state={profile.badge} domain={profile.domain} compact/>
+            </h2>
           </div>
           <h3>Promoter information</h3>
           <dl className="profile-detail-list">

@@ -38,8 +38,9 @@ async function Portal({searchParams}:{searchParams:SearchParams}) {
   const {reference,view} = await searchParams;
   const checkout = typeof reference==='string' && reference.startsWith(proReferencePrefix)
     && ticketId.test(reference.slice(proReferencePrefix.length)) ? reference : undefined;
-  const returnQuery = checkout ? 'reference='+encodeURIComponent(checkout) : view==='plans' || view==='profile' ? 'view='+view : undefined;
+  const returnQuery = checkout ? 'reference='+encodeURIComponent(checkout)
+    : view==='plans' || view==='profile' || view==='earnings' ? 'view='+view : undefined;
   return <PageAccess page="promoters" returnQuery={returnQuery}>
-    <PromoterPortal reference={checkout} showPlans={view==='plans'} showProfile={view==='profile'}/>
+    <PromoterPortal reference={checkout} showPlans={view==='plans'} showProfile={view==='profile'} showEarnings={view==='earnings'}/>
   </PageAccess>;
 }

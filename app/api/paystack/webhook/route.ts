@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { answer, getOrder, RequestError } from '@/lib/server/db';
 import { validPaystackWebhook, verifyPayment } from '@/lib/server/payments';
 import { handleProPaystack } from '@/lib/server/pro-billing';
+import { handleTestTransferNotice } from '@/lib/server/payout-requests';
+import { handleTicketFinanceNotice } from '@/lib/server/ticket-finance';
 import { readBody } from '@/lib/server/request-body';
 
 export function POST(request: Request) {
@@ -17,7 +19,9 @@ export function POST(request: Request) {
     if (event.event === 'charge.success' && id.success) {
       const order = await getOrder(id.data);
       if (order && order.method !== 'eth') await verifyPayment(order);
-    } else await handleProPaystack(event);
+    } else if (!await handleTestTransferNotice(event.event,reference) && !await handleTicketFinanceNotice(event)) {
+      await handleProPaystack(event);
+    }
     return { received: true };
   });
 }

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useAccount } from '../account';
 import { organizerSchema,promoterCategoryLabel,type Organizer } from '@/lib/organizer';
+import { supportEmailHref } from '@/lib/help';
 
 export function OrganizerFields({details,defaultName}:{details:Partial<Organizer>|null;defaultName?:string}) {
   return <>
@@ -36,7 +37,7 @@ export function OrganizerForm({details,busy,submit}:{details:Organizer|null;busy
       <summary>Promoter responsibilities and privacy</summary>
       <p>Only list events you have permission to organize. Keep event, venue and ticket details accurate and tell attendees about material changes.</p>
       <p>Outsyd uses your existing profile and these details to set up your promoter account. Your public promoter details appear on event listings. Contact details and evidence links stay private.</p>
-      <p>Share only evidence you’re authorized to provide. For questions about registration or how Outsyd handles your information, <Link className="plain" href="/contact-support">contact support</Link>.</p>
+      <p>Share only evidence you’re authorized to provide. For questions about registration or how Outsyd handles your information, <a className="plain" href={supportEmailHref}>contact support</a>.</p>
     </details>
     <label className="choice pro-wide"><input type="checkbox" required/> I confirm my details are accurate and I’ll only list events I’m authorized to organize.</label>
     <button className="button primary pro-wide" disabled={busy} type="submit">{busy ? 'Registering…' : 'Register as a promoter'}</button>

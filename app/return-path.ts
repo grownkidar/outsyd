@@ -2,7 +2,7 @@ import { eventSlugPattern,promoterSlugPattern } from '@/lib/catalog';
 import { scannerPath,ticketId } from '@/lib/ticket-view';
 
 const appOrigin = 'https://outsyd.invalid';
-const appPages = new Set(['/','/tickets','/profile','/saved','/settings','/notifications','/fulfillment','/promoters','/promoters/check-in','/docs','/contact-support']);
+const appPages = new Set(['/','/tickets','/profile','/saved','/settings','/notifications','/fulfillment','/promoters','/promoters/check-in','/admin/maintenance','/docs','/contact-support']);
 
 export function safeReturnPath(value?: string | null) {
   if (!value?.startsWith('/')) return '/';

@@ -61,6 +61,8 @@ export type ProBilling = {
   registration:{available:boolean;state:OrganizerStatus;details:Organizer|null;note?:string|null};
   badge:ProBadgeState|null;
   administrator?:boolean;
+  payoutPreview?:boolean;
+  financeReviewer?:boolean;
   history:{reference:string;amount:number;paid_at:string;reversed_at:string|null}[];
   verification?:{mode:string;phase:string;deadline:string|null;status:string|null};
 };

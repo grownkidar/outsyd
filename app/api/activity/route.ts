@@ -19,6 +19,7 @@ const actions = z.discriminatedUnion('action',[
   z.object({action:z.literal('respond'),id:z.uuid(),status:z.enum(['accepted','rejected'])}),
   z.object({action:z.literal('view-ticket'),id:z.uuid()}),
 ]);
+const homeCity = (request:Request)=>new URL(request.url).searchParams.get('city')?.trim().slice(0,100) ?? '';
 
 export function GET(request: Request) {
   return answer(async () => {
@@ -29,7 +30,7 @@ export function GET(request: Request) {
       await requireActiveMember(did);
       return {shipments:await promoterShipments(did)};
     }
-    return memberActivity(did);
+    return memberActivity(did,homeCity(request));
   });
 }
 
@@ -51,6 +52,6 @@ export function PATCH(request: Request) {
         ? await saveMemberPreferences(did,input.data.value) : await changeMemberSettings(did,input.data);
       if (settingsOnly) return settings;
     }
-    return memberActivity(did);
+    return memberActivity(did,homeCity(request));
   });
 }

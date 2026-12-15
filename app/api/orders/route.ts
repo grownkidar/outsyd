@@ -5,7 +5,7 @@ import { authenticate, linkedWallet } from '@/lib/server/auth';
 import { answer, db, getOrder, RequestError, required } from '@/lib/server/db';
 import { configuredAddress, configuredChain, startOrResume, verifyPayment } from '@/lib/server/payments';
 import { requireCompletedProfile } from '@/lib/server/profiles';
-import { checkoutAvailability,localTestingEnabled,paystackTestMode } from '@/lib/server/mode';
+import { checkoutAvailability,localTestingEnabled,paystackTestMode,ticketFinanceEnabled } from '@/lib/server/mode';
 import { claimLocalTicket } from '@/lib/server/local-tickets';
 import { memberOrders } from '@/lib/server/member-orders';
 import { requireActiveMember } from '@/lib/server/member-settings';
@@ -73,12 +73,15 @@ export function POST(request: Request) {
       if (event && (event.is_test!==paystackTestMode() || !ticketChainMatchesMode(chain.id,event.is_test,availability.livePaystackOnSepolia))) {
         throw new RequestError('The ticket issuer is unavailable in this payment environment.',503);
       }
-      const { data, error } = await database.rpc('outsyd_reserve_event_checkout', {
+      const reservation = {
         p_id: input.id, p_tier: input.tier, p_did: did, p_wallet: input.wallet.toLowerCase(), p_method: input.method,
         p_quantity: input.quantity,
         p_promo:input.promo ?? null,
         p_chain: chain.id, p_treasury: input.method === 'eth' ? configuredAddress('ETH_TREASURY_ADDRESS').toLowerCase() : null,
-      });
+      };
+      const { data, error } = ticketFinanceEnabled() && input.method!=='eth'
+        ? await database.rpc('outsyd_reserve_financed_ticket_order',{...reservation,p_domain:paystackTestMode() ? 'test' : 'live'})
+        : await database.rpc('outsyd_reserve_event_checkout',reservation);
       if (error?.code === 'P0001') throw new RequestError(error.message,409);
       if (error) throw error;
       return startOrResume(data, input.email);

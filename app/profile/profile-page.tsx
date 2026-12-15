@@ -6,11 +6,13 @@ import { useCreateWallet, useLinkAccount, usePrivy } from '@privy-io/react-auth'
 import { Camera, ChevronDown, ChevronRight, Mail, Pencil, Settings, Wallet } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { type Profile } from '@/lib/profile';
+import { helpTopics } from '@/lib/help';
 import { useAccount } from '../account';
 import { Avatar } from '../avatar';
 import { PageAccess } from '../page-access';
 import { WorkspacePage } from '../workspace-page';
 import { ProfileSupportLinks } from '../support-links';
+import { DocsBrowserLink } from '../docs-browser';
 import { ProfileDetailsForm } from './profile-details-form';
 import { OutsydIcon } from '../outsyd-icon';
 import { PageSkeleton } from '../page-skeleton';
@@ -53,7 +55,7 @@ function PersonalDetails({profile}: {profile:Profile}) {
   </dl>;
 }
 
-type ProStatus = {accountId:string;registered:boolean;active:boolean;paidUntil?:string;badge?:ProBilling['badge']};
+type ProStatus = {accountId:string;registered:boolean;active:boolean;paidUntil?:string;badge?:ProBilling['badge'];domain:ProBilling['domain']};
 
 function useProfileProStatus() {
   const {api,accountId} = useAccount();
@@ -70,12 +72,12 @@ function useProfileProStatus() {
       controller?.abort();
       controller = new AbortController();
       const {signal} = controller;
-      api<ProBilling>('/api/pro-billing',{signal}).then(({access,registration,badge})=>{
+      api<ProBilling>('/api/pro-billing',{signal}).then(({access,registration,badge,domain})=>{
         if (signal.aborted || !accountId) return;
         const registered = registration.state==='approved';
-        const next = {accountId,active:registered && Boolean(access),registered,
+        const next = {accountId,active:registered && Boolean(access),registered,badge,domain,
           paidUntil:access && access.plan!=='free' ? access.paidUntil : undefined};
-        setStatus({...next,badge});
+        setStatus(next);
         try {sessionStorage.setItem(key,JSON.stringify(next));} catch {}
       }).catch(()=>{ /* Keep the last confirmed status during a failed refresh. */ });
     }
@@ -178,7 +180,7 @@ function SignedProfile() {
         <Avatar profile={profile} size={82}/>
         <div>
           <div className="profile-name-heading"><h2 id="profile-details">{profile.fullName.trim().split(/\s+/,1)[0]}</h2>
-            {pro?.active && (!pro.paidUntil || Date.parse(pro.paidUntil)>Date.now()) && <ProBadge state={pro.badge} compact/>}
+            {pro?.active && (!pro.paidUntil || Date.parse(pro.paidUntil)>Date.now()) && <ProBadge state={pro.badge} domain={pro.domain} compact/>}
           </div>
           {profile.username && <p className="profile-username">@{profile.username}</p>}
         </div>
@@ -230,6 +232,12 @@ function SignedProfile() {
         {busy === 'wallet' ? 'Setting up…' : 'Set up ticket wallet'}</button>}
       <Link className="settings-row" href="/settings"><span><Settings size={18} aria-hidden="true"/> Settings</span><ChevronRight size={17} aria-hidden="true"/></Link>
       <OutsydProRow state={pro}/>
+      <details className="profile-faq">
+        <summary className="settings-row">FAQ <ChevronRight size={17} aria-hidden="true"/></summary>
+        <ul className="profile-faq-links">
+          {helpTopics.map(({id,question,href})=><li key={id}><DocsBrowserLink href={href}>{question}</DocsBrowserLink></li>)}
+        </ul>
+      </details>
       <ProfileSupportLinks/>
       <button type="button" className="plain danger-action" disabled={Boolean(busy)} onClick={() =>
         void perform('logout',async () => { await logout(); router.replace('/'); })}>Sign out</button>

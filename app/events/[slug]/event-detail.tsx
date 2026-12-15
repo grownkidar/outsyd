@@ -30,6 +30,7 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
   const router = useRouter();
   const search = useSearchParams().toString();
   const eventPageHref = eventHref(event.slug)+(search ? '?'+search : '');
+  const fromTickets = backHref.startsWith('/tickets');
   const tier = event.ticket_types.find((item)=>item.id === selected) ?? event.ticket_types[0];
   const price = event.sandbox ? 'Free' : tier
     ? (event.ticket_types.length > 1 ? 'From ' : '')+money(Math.min(...event.ticket_types.map((item)=>item.price_kobo))) : '';
@@ -70,11 +71,11 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
 
   return <>
     <header className="event-top wrap">
-      <Link href={backHref} className="event-back" aria-label={backHref === '/' ? 'Back to Home' : 'Back to Discover'}><ArrowLeft size={21} aria-hidden="true"/></Link>
+      <Link href={backHref} className="event-back" aria-label={fromTickets ? 'Back to My tickets' : backHref === '/' ? 'Back to Home' : 'Back to Discover'}><ArrowLeft size={21} aria-hidden="true"/></Link>
       <span>About Event</span>
     </header>
     <div className="desktop-shell wrap">
-      <DesktopRail current={backHref === '/' ? 'home' : 'discover'}/>
+      <DesktopRail current={fromTickets ? 'tickets' : backHref === '/' ? 'home' : 'discover'}/>
       <main className="event-page">
         <div className="event-layout">
           <article className="event-information">
@@ -86,8 +87,14 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
               <h1>{event.title}</h1>
               {price && <span className="event-price">{price}</span>}
             </div>
+            <p className="event-subtitle">{event.category}{event.preview_only ? ' · Preview event' : event.is_test || event.sandbox ? ' · Test event' : ''}</p>
             <div className="event-summary-row">
-              <p className="event-subtitle">{event.category}{event.preview_only ? ' · Preview event' : event.is_test || event.sandbox ? ' · Test event' : ''}</p>
+              {event.promoter && <div className="event-promoter-details">
+                <Link className="plain event-promoter" href={promoterProfileHref(event.promoter.slug,eventPageHref)}>
+                  <Avatar image={event.promoter.avatar} size={33}/>
+                  <span>{event.promoter.name}</span><ProBadge state={event.promoter.badge} compact context="event"/>
+                </Link>
+              </div>}
               <div className="event-share">
                 <button type="button" className="button secondary event-share-trigger" onClick={()=>void shareEvent()}>
                   <Share2 size={17} aria-hidden="true"/> Share event
@@ -99,12 +106,6 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
                 </div>}
               </div>
             </div>
-            {event.promoter && <div className="event-promoter-details">
-              <Link className="plain event-promoter" href={promoterProfileHref(event.promoter.slug,eventPageHref)}>
-                <Avatar image={event.promoter.avatar} size={33}/>
-                <span>{event.promoter.name}</span><ProBadge state={event.promoter.badge} compact context="event"/>
-              </Link>
-            </div>}
             {event.countdown_enabled && <EventCountdown startsAt={event.starts_at} showLabel/>}
             <dl className="event-facts">
               <div><dt><CalendarDays size={17} aria-hidden="true"/> Date and time</dt>

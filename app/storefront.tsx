@@ -5,10 +5,12 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense,use,useEffect,useLayoutEffect,useMemo,useState,type FormEvent,type MouseEvent } from 'react';
 import { ChevronDown,ChevronRight,Search } from 'lucide-react';
 import { collections,discoverHref,type DiscoverFilters,type Event } from '@/lib/catalog';
+import { supportEmailHref } from '@/lib/help';
 import { cityFeaturedEvents,locationKey as cityKey,matchesEventSearch,recommendedEvents,type SearchInterest } from '@/lib/event-discovery';
 import type { storefrontCatalog } from '@/lib/server/storefront-catalog';
 import { AuthEntry,accessContext } from './auth-entry';
 import { useAccount } from './account';
+import { useActivity } from './activity';
 import { Avatar } from './avatar';
 import { automaticCityOption,useBrowseLocation } from './browse-location';
 import { EventCard } from './event-card';
@@ -20,6 +22,7 @@ import { NotificationBell } from './notification-bell';
 import { useSavedEvents } from './saved-events';
 import { EventCardSkeletons,HomeCatalogSkeleton } from './page-skeleton';
 import { VenueIcon } from './venue-icon';
+import { DocsBrowserLink } from './docs-browser';
 
 type Catalog = Awaited<ReturnType<typeof storefrontCatalog>>;
 type CatalogInfo = Pick<Catalog,'demo'|'sandbox'> & {cities:string[];source:Promise<Catalog>};
@@ -45,6 +48,7 @@ export function Storefront({catalog,promptForProfile,initialMemberLayout}:{catal
   const query = params.get('q') ?? '';
   const collection = collections.find(([key])=>key===params.get('collection'))?.[0];
   const {ready,signedIn,profile,profileLoading} = useAccount();
+  const {setHomeCity} = useActivity();
   const mobile = useMobileLayout();
   const isHome = tab==='home';
   const restoringAccount = !ready || (signedIn && profileLoading) || (mobile && !signedIn);
@@ -59,6 +63,10 @@ export function Storefront({catalog,promptForProfile,initialMemberLayout}:{catal
   const firstName = profile?.fullName.trim().split(/\s+/)[0];
   const activeFilters = {city:cityFilter,category:category===ALL ? undefined : category,collection,q:query};
   const collectionTitle = collections.find(([key])=>key===collection)?.[1];
+
+  useEffect(()=>{
+    if (manualCity!==undefined && !profileLoading) setHomeCity(manualCity || detectedCity || profile?.city.trim() || '');
+  },[manualCity,detectedCity,profile?.city,profileLoading,setHomeCity]);
 
   useLayoutEffect(()=>{
     if (!isHome) return;
@@ -107,8 +115,8 @@ export function Storefront({catalog,promptForProfile,initialMemberLayout}:{catal
             if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
             event.preventDefault();setAccountPrompt('promoters');
           }}>For Promoters</Link>
-          <Link href="/contact-support">Contact Support</Link>
-          <Link href="/docs">Docs</Link>
+          <a href={supportEmailHref}>Contact Support</a>
+          <DocsBrowserLink>Docs</DocsBrowserLink>
         </nav>
         <div className="storefront-auth">
           <button type="button" onClick={()=>setAccountPrompt('sign-in')}>Log in</button>

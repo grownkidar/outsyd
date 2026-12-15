@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Bell, CalendarCheck, CalendarPlus, CreditCard, Gift, Ticket } from 'lucide-react';
 import { useActivity } from '../activity';
 import { PageSkeleton } from '../page-skeleton';
+import { SnapchatLink } from './snapchat-link';
 
 const icons = {event:CalendarPlus,ended:CalendarCheck,payment:CreditCard,ticket:Ticket,collectible:Gift};
 const dateFormat = new Intl.DateTimeFormat('en-NG',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Africa/Lagos'});
@@ -34,7 +35,7 @@ export function NotificationList({compact = false,close}:{compact?:boolean;close
           <span className="activity-icon"><Icon size={19} aria-hidden="true"/></span>
           <span><strong>{notice.title}</strong><span>{notice.detail}</span><time dateTime={notice.date}>{dateFormat.format(new Date(notice.date))}</time></span>
           {notice.unread && <i className="status-dot" aria-label="Unread"/>}
-        </Link></li>;
+        </Link>{notice.takeSnap && <SnapchatLink eventHref={notice.href}/>}</li>;
       })}
     </ul>
   </div>;

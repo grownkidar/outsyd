@@ -1,4 +1,4 @@
-import type { TicketOrder } from './ticket-view';
+import { ticketId,type TicketOrder } from './ticket-view';
 
 export type Tier = {
   id: string;
@@ -30,6 +30,15 @@ export function discoverHref(filters:DiscoverFilters = {}) {
 
 export function eventBackHref(from?:string) {
   if (from === '/') return '/';
+  if (from === '/tickets' || from?.startsWith('/tickets?')) {
+    const source = new URLSearchParams(from.split('?')[1]);
+    const query = new URLSearchParams();
+    const tab = source.get('tab');
+    const ticket = source.get('ticket');
+    if (tab === 'history' || tab === 'collectibles') query.set('tab',tab);
+    if (ticket && ticketId.test(ticket)) query.set('ticket',ticket);
+    return '/tickets'+(query.size ? '?'+query : '');
+  }
   const query = new URLSearchParams(from?.startsWith('/?') ? from.slice(2) : '');
   return discoverHref({q:query.get('q') ?? undefined,city:query.get('city') ?? undefined,
     category:query.get('category') ?? undefined,collection:query.get('collection') ?? undefined});

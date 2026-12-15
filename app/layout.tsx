@@ -6,6 +6,8 @@ import { ActivityProvider } from './activity';
 import { DesktopSupportFooter } from './support-links';
 import { PortraitOrientation } from './portrait-orientation';
 import { MobileSplash,initializeMobileSplash } from './mobile-splash';
+import { MaintenanceGate } from './maintenance-gate';
+import { DeviceNotifications } from './device-notifications';
 import './style.css';
 import './storefront.css';
 
@@ -29,7 +31,7 @@ export const metadata: Metadata = {
   title: 'Outsyd | Go outside. Have fun.',
   description: 'Discover music, nightlife and culture. Find events and get tickets with Outsyd.',
   appleWebApp: {capable:true,title:'Outsyd'},
-  icons: {apple:'/pwa/icon-192.png'},
+  icons: {icon:'/pwa/icon-192.png',apple:'/pwa/icon-192.png'},
 };
 
 export const viewport: Viewport = { viewportFit: 'cover' };
@@ -42,7 +44,9 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
     <body>
       <MobileSplash/>
       <div id="outsyd-content">
-        <AccountProvider appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID?.trim()}><ActivityProvider><AppAccess>{children}</AppAccess><DesktopSupportFooter/></ActivityProvider></AccountProvider>
+        <AccountProvider appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID?.trim()}>
+          <ActivityProvider><MaintenanceGate><DeviceNotifications><AppAccess>{children}</AppAccess><DesktopSupportFooter/></DeviceNotifications></MaintenanceGate></ActivityProvider>
+        </AccountProvider>
       </div>
       <PortraitOrientation/>
     </body>

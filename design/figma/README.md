@@ -1,10 +1,10 @@
 # Outsyd app screens in Figma
 
-Run `npm run design:figma`. In a Figma Design file, choose **Plugins → Development → Import plugin from manifest** and select `design/figma/dist/manifest.json`. Run **Outsyd App Screens**. The plugin adds desktop Home frames for both account states, desktop Promoters frames for monthly and annual billing, and the mobile Home and Transfer Ticket frames.
+In a Figma Design file, choose **Plugins → Development → Import plugin from manifest**, select `design/figma/manifest.json`, and run **Outsyd Current UI (Desktop and Mobile)**. The same import is available as `Outsyd-current-ui.zip`.
 
-The desktop Home frames follow the lime header, featured carousel, and Popular Events shelf from the [Web 1 desktop reference](https://drive.google.com/file/d/1cb3TRp2V2ySgld--2Klrmtmg1ft0BmIo/view). The signed-in frame places navigation in the side panel and keeps the wordmark, search, location, and notifications in the header. The Promoters frames use the same artwork and benefit lists as the app, with an editable title in the open area of each illustration and the yellow Recommended badge beside the Premium plan details.
+The export contains 51 desktop and 45 mobile frames covering all 22 app routes, with 11 workflows. It includes the Docs browser confirmation, matching badges in My Tickets, Maintenance and Finance Review. The frames use the app’s current layouts with sample accounts and tickets.
 
-The Transfer Ticket frames use the `S5` and `S15` references for the event preview, recipient selector, message field, transfer notice, action and navigation. Text, vectors, and card layers are editable. The plugin uses Clash Display and General Sans when Figma can load them and falls back to Inter when either font is unavailable.
+Text, vectors and card layers are editable. The plugin uses Clash Display and General Sans when Figma can load them and falls back to Inter when either font is unavailable.
 
 [Outsyd brand guide](https://drive.google.com/file/d/1du5Sqq_PMGSvP4h66Y3lXuY67aJv1uMp/view) · [Load a development plugin in Figma](https://help.figma.com/hc/en-us/articles/360042786733-Create-a-classic-plugin-for-development)
 

@@ -31,15 +31,19 @@ export function confirmations() {
 export const orderData = (id: string) => ('0x4f555453' + id.replaceAll('-', '')) as Hash;
 const providerRef = (id: string) => 'outsyd-' + id;
 
-export async function requestPaystack<T>(path:string,body?:object):Promise<T> {
+export async function requestPaystackResponse<T>(path:string,body?:object) {
   const res = await fetch('https://api.paystack.co/' + path, {
     method: body ? 'POST' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(9000),
     headers: { Authorization: 'Bearer ' + required('PAYSTACK_SECRET_KEY'), 'Content-Type': 'application/json' },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
-  const result = await res.json() as { status: boolean; data: T };
+  const result = await res.json() as { status: boolean; data: T; meta?:unknown };
   if (!res.ok || !result.status) throw new Error('Paystack ' + path.split('/')[0] + ' failed (' + res.status + ').');
-  return result.data;
+  return result;
+}
+
+export async function requestPaystack<T>(path:string,body?:object):Promise<T> {
+  return (await requestPaystackResponse<T>(path,body)).data;
 }
 
 const paystack = <T,>(path:string,body?:object)=>requestPaystack<T>('transaction/'+path,body);
@@ -73,40 +77,49 @@ export async function startOrResume(order: Order, email?: string) {
   return { id: order.id, url: await checkoutUrl(order,email) };
 }
 
-async function settle(order: Order, ref: string, paidAt: Date) {
+async function settle(order: Order, ref: string, paidAt: Date, charge?:{domain:string;amount:number;fees?:number|null}) {
   if (!Number.isFinite(paidAt.getTime())) throw new Error('Payment verification returned an invalid timestamp.');
-  if (configuredChain().id !== order.chain_id) throw new Error('Order network does not match issuer settings.');
+  if (order.status==='pending' && configuredChain().id !== order.chain_id) throw new Error('Order network does not match issuer settings.');
   const token = BigInt('0x' + order.id.replaceAll('-', '')).toString();
-  const { data, error } = await db().rpc('settle_outsyd_order', {
+  const database = db();
+  const payment = {
     p_id: order.id, p_ref: ref, p_paid_at: paidAt.toISOString(),
     p_contract: configuredAddress('NFT_CONTRACT_ADDRESS').toLowerCase(), p_token: token,
-  });
+  };
+  const fee = charge?.fees;
+  const { data, error } = charge && order.ticket_finance_policy
+    ? await database.rpc('outsyd_confirm_ticket_charge',{
+      ...payment,p_domain:charge.domain,p_amount_kobo:charge.amount,
+      p_processing_fee_kobo:typeof fee==='number' && Number.isSafeInteger(fee) && fee>=0 && fee<=charge.amount ? fee : null,
+    })
+    : await database.rpc('settle_outsyd_order',payment);
   if (error) throw error;
   return data as string;
 }
 
 export async function verifyPayment(order: Order, submittedHash?:string) {
-  if (order.status !== 'pending') return order.status;
+  if (order.status !== 'pending' && !order.ticket_finance_policy) return order.status;
   const test = paystackTestMode();
   const temporary = livePaystackOnBaseSepolia();
   const database = db();
   const {data,error} = await database.from('ticket_types').select('events!inner(is_test)').eq('id',order.ticket_type_id).single();
   if (error) throw error;
   const event = data.events as unknown as {is_test:boolean};
-  if (event.is_test!==test || order.chain_id!==configuredChain().id || !ticketChainMatchesMode(order.chain_id,test,temporary)) {
+  if (event.is_test!==test || (order.status==='pending' &&
+    (order.chain_id!==configuredChain().id || !ticketChainMatchesMode(order.chain_id,test,temporary)))) {
     throw new RequestError('This order belongs to a different checkout environment.',409);
   }
   if (order.method !== 'eth') {
     const reference = providerRef(order.id);
-    const data = await paystack<{ status:string; amount:number; currency:string; reference:string; channel:string; paid_at:string; domain:string }>(
+    const data = await paystack<{ status:string; amount:number; currency:string; reference:string; channel:string; paid_at:string; domain:string; fees?:number|null }>(
       'verify/' + encodeURIComponent(reference),
     );
-    if (data.status !== 'success') return 'pending';
+    if (data.status !== 'success') return order.status;
     if (data.domain !== (test ? 'test' : 'live') || data.amount !== order.price_kobo || data.currency !== 'NGN' ||
       data.reference !== reference || order.method !== data.channel) {
       throw new Error('Paystack payment does not match the order.');
     }
-    return settle(order, 'paystack:' + reference, new Date(data.paid_at));
+    return settle(order, 'paystack:' + reference, new Date(data.paid_at), data);
   }
 
   if (temporary) throw new RequestError('This checkout accepts NGN payments through Paystack.',409);

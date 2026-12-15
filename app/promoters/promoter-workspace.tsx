@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { CalendarDays,Camera,Plus,ScanLine } from 'lucide-react';
 import { formatEther,parseEther } from 'viem';
 import { eventDate,eventHref,money,promoterProfileHref } from '@/lib/catalog';
+import { supportEmailHref } from '@/lib/help';
 import { isStandardTicketTier,maxPromoterTicketTiers,maxTicketTierNameLength,standardTicketTiers,
   type PromoterDashboard,type PromoterEvent,type PromoterEventInput,type PromoterProfile } from '@/lib/promoter';
 import type { Organizer } from '@/lib/organizer';
@@ -15,6 +16,7 @@ import { PageSkeleton } from '../page-skeleton';
 import { QuantityStepper } from '../quantity-stepper';
 import { PremiumEventTools } from './premium-event-tools';
 import { OrganizerFields } from './organizer-form';
+import { PromoterEarnings } from './promoter-earnings';
 
 export type PromoterAction = <T=unknown>(body:object)=>Promise<T>;
 type Tier = PromoterEventInput['ticket_types'][number];
@@ -223,9 +225,12 @@ function PublicProfile({profile,registration,save,reload}:{profile:PromoterProfi
   </section>;
 }
 
-export function PromoterWorkspace({access,test,showProfile,onManage,managing}:{access:NonNullable<ProAccess>;test:boolean;showProfile:boolean;onManage?:()=>void;managing:boolean}) {
+export function PromoterWorkspace({access,test,showProfile,showEarnings,payoutPreview,onManage,managing}:{
+  access:NonNullable<ProAccess>;test:boolean;showProfile:boolean;showEarnings:boolean;payoutPreview?:boolean;onManage?:()=>void;managing:boolean;
+}) {
   const {api,accountId} = useAccount();
-  const [tab,setTab] = useState<'events'|'profile'|'analytics'>(showProfile && access.plan!=='free' ? 'profile' : 'events');
+  const [tab,setTab] = useState<'events'|'profile'|'analytics'|'earnings'>(showEarnings ? 'earnings' : showProfile && access.plan!=='free' ? 'profile' : 'events');
+  const viewingEarnings = tab==='earnings';
   const [editing,setEditing] = useState<PromoterEvent|null|undefined>();
   const [data,setData] = useState<PromoterDashboard>();
   const [error,setError] = useState('');
@@ -240,6 +245,7 @@ export function PromoterWorkspace({access,test,showProfile,onManage,managing}:{a
     method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
   });
   useEffect(()=>{
+    if (viewingEarnings) return;
     const controller = new AbortController();
     api<PromoterDashboard>('/api/promoters?page='+page,{signal:controller.signal}).then(result=>{
       if (!controller.signal.aborted) {setData(result);setError('');}
@@ -247,7 +253,7 @@ export function PromoterWorkspace({access,test,showProfile,onManage,managing}:{a
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Could not load your workspace.');
     });
     return ()=>controller.abort();
-  },[accountId,api,page,revision]);
+  },[accountId,api,page,revision,viewingEarnings]);
   useEffect(()=>{if (editing!==undefined) editor.current?.scrollIntoView({block:'nearest'});},[editing]);
   const reload = ()=>setRevision(value=>value+1);
   const totals = data?.metrics.reduce((sum,row)=>({revenue:sum.revenue+Number(row.revenue),sold:sum.sold+Number(row.sold),checkedIn:sum.checkedIn+Number(row.checked_in)}),{revenue:0,sold:0,checkedIn:0});
@@ -262,17 +268,21 @@ export function PromoterWorkspace({access,test,showProfile,onManage,managing}:{a
         {onManage && <button type="button" className="button secondary" onClick={onManage} disabled={managing}>{managing ? 'Opening Paystack…' : 'Manage subscription'}</button>}
       </div>
     </header>
-    {!free && <nav className="pro-tabs" aria-label="Promoter workspace">
+    <nav className="pro-tabs" aria-label="Promoter workspace">
       <button type="button" aria-pressed={tab==='events'} onClick={()=>setTab('events')}>Events</button>
-      <button type="button" aria-pressed={tab==='profile'} onClick={()=>setTab('profile')}>Promoter profile</button>
+      {!free && <button type="button" aria-pressed={tab==='profile'} onClick={()=>setTab('profile')}>Promoter profile</button>}
       {premium && <button type="button" aria-pressed={tab==='analytics'} onClick={()=>setTab('analytics')}>Analytics</button>}
-      <Link href={'/contact-support?topic='+access.plan+(premium ? '-priority' : '-promoter')}>{premium ? 'Priority support' : 'Support'}</Link>
-    </nav>}
-    {error && <div className="pro-billing-message" role="alert"><p>{error}</p><button className="plain" onClick={reload}>Retry</button></div>}
-    {!data && !error && <PageSkeleton variant="promoters"/>}
+      <button type="button" aria-pressed={viewingEarnings} onClick={()=>setTab('earnings')}>Earnings &amp; Payouts</button>
+      {!free && <a href={supportEmailHref+'?subject='+encodeURIComponent(premium ? 'Outsyd Pro Premium support' : 'Outsyd Pro Basic support')}>
+        {premium ? 'Priority support' : 'Support'}
+      </a>}
+    </nav>
+    {viewingEarnings && <PromoterEarnings payoutPreview={payoutPreview}/>}
+    {!viewingEarnings && error && <div className="pro-billing-message" role="alert"><p>{error}</p><button className="plain" onClick={reload}>Retry</button></div>}
+    {!viewingEarnings && !data && !error && <PageSkeleton variant="promoters"/>}
     {!free && data && tab==='profile' && <PublicProfile profile={data.profile} registration={data.registrationDetails} reload={reload}
       save={async value=>{await action({action:'profile',value});reload();}}/>}
-    {!free && data && totals && tab!=='profile' && <div className="pro-overview">
+    {!free && data && totals && (tab==='events' || tab==='analytics') && <div className="pro-overview">
       <div><span>Tickets sold</span><strong>{totals.sold.toLocaleString()}</strong></div>
       <div><span>NGN sales</span><strong>{money(totals.revenue)}</strong></div>
       <div><span>Tickets activated</span><strong>{totals.checkedIn.toLocaleString()}</strong></div>

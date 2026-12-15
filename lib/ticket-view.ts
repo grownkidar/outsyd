@@ -22,7 +22,7 @@ export type TicketOrder = {
   paid_at: string | null;
   checkout_url: string | null;
   wallet_address: string;
-  ticket_types?: {name: string; events?: {title: string; starts_at: string; ends_at?: string | null; venue: string; city: string; image_url: string;
+  ticket_types?: {name: string; events?: {id?: string; slug?: string; title: string; starts_at: string; ends_at?: string | null; venue: string; city: string; image_url: string;
     ticket_transfers_allowed?: boolean; countdown_enabled?: boolean}};
   tickets: {chain_id: number; contract_address: string; token_id: string; mint_hash: string | null; minted_at: string | null} | null;
 };

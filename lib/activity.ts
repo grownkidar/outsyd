@@ -14,7 +14,7 @@ export type Shipment = Pick<CollectibleOffer,'id'|'item_name'|'event_title'> & {
 };
 export type Notice = {
   id:string; kind:'event' | 'ended' | 'payment' | 'ticket' | 'collectible';
-  title:string; detail:string; date:string; href:string; unread:boolean;
+  title:string; detail:string; date:string; href:string; unread:boolean; takeSnap?:boolean;
 };
 export type Activity = MemberSettings & {
   notifications:Notice[];
