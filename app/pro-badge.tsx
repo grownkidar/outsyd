@@ -1,19 +1,25 @@
 import { BadgeCheck } from 'lucide-react';
 import type { ProBadgeState } from '@/lib/organizer';
 
-export function ProBadge({state,id,compact=false,showIdentityDetails=false}:{
-  state?:ProBadgeState|null;id?:string;compact?:boolean;showIdentityDetails?:boolean;
+export function isVerifiedProBadge(state?:ProBadgeState|null) {
+  return state?.startsWith('verified_') ?? false;
+}
+
+export function ProBadge({state,id,compact=false,context='public'}:{
+  state?:ProBadgeState|null;id?:string;compact?:boolean;context?:'public'|'workspace'|'administration';
 }) {
   if (!state) return null;
-  const verified = state.startsWith('verified_');
+  const verified = isVerifiedProBadge(state);
+  if (context==='public' && !verified) return null;
+  if (context==='workspace' && !state.startsWith('early_access_')) return null;
+
   const waived = state.startsWith('waived_');
   const premium = state.endsWith('_premium');
-  const showLabel = !compact && (!waived || showIdentityDetails);
-  const label = waived ? (showIdentityDetails ? 'Outsyd Pro · Identity verification waived' : premium ? 'Outsyd Pro Premium' : 'Outsyd Pro Basic')
-    : verified ? 'Identity verified by Outsyd' : 'Pro Early Access · Identity not yet verified';
+  const label = verified ? 'Identity verified by Outsyd' : waived ? 'Outsyd Pro · Identity verification waived'
+    : 'Pro Early Access · Identity not yet verified';
   return <span id={id} className="pro-badge" data-tier={premium ? 'premium' : 'basic'} data-filled={verified || waived}
-    role={showLabel ? undefined : 'img'} title={showLabel ? undefined : label} aria-label={showLabel ? undefined : label}>
+    role={compact ? 'img' : undefined} title={compact ? label : undefined} aria-label={compact ? label : undefined}>
     <BadgeCheck size={18} aria-hidden="true"/>
-    {showLabel && label}
+    {!compact && label}
   </span>;
 }

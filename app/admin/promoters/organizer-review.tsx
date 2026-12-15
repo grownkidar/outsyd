@@ -41,7 +41,7 @@ function ApplicationReview({item,save,busy,live}:{item:Application;save:(body:ob
       {([['Website',details.website],['Social profile',details.social],['Authorization evidence',details.evidence]] as const)
         .filter(([,url])=>url).map(([label,url])=><a key={label} className="plain" href={url} rel="noopener noreferrer" target="_blank">{label}</a>)}
     </div>
-    <ProBadge state={item.badge} showIdentityDetails/>
+    <ProBadge state={item.badge} context="administration"/>
     {item.identity_status && <p className="muted">Identity status {pretty(item.identity_status)}</p>}
     {item.deadline && <p className="muted">Deadline {new Date(item.deadline).toLocaleDateString('en-NG',{timeZone:'Africa/Lagos'})}</p>}
     {item.review_note && <p className="muted">{item.review_note}</p>}

@@ -72,16 +72,6 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
     <header className="event-top wrap">
       <Link href={backHref} className="event-back" aria-label={backHref === '/' ? 'Back to Home' : 'Back to Discover'}><ArrowLeft size={21} aria-hidden="true"/></Link>
       <span>About Event</span>
-      <div className="event-share">
-        <button type="button" className="event-back" aria-label="Share event" title="Share event" onClick={()=>void shareEvent()}>
-          <Share2 size={19} aria-hidden="true"/>
-        </button>
-        {shareStatus && <span className="event-share-feedback" role="status">{shareStatus}</span>}
-        {shareLink && <div className="event-share-feedback">
-          <label className="field">Share event link<input readOnly value={shareLink} onFocus={event=>event.currentTarget.select()}/></label>
-          <button type="button" className="plain" onClick={()=>setShareLink('')}>Close</button>
-        </div>}
-      </div>
     </header>
     <div className="desktop-shell wrap">
       <DesktopRail current={backHref === '/' ? 'home' : 'discover'}/>
@@ -96,7 +86,19 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
               <h1>{event.title}</h1>
               {price && <span className="event-price">{price}</span>}
             </div>
-            <p className="event-subtitle">{event.category}{event.preview_only ? ' · Preview event' : event.is_test || event.sandbox ? ' · Test event' : ''}</p>
+            <div className="event-summary-row">
+              <p className="event-subtitle">{event.category}{event.preview_only ? ' · Preview event' : event.is_test || event.sandbox ? ' · Test event' : ''}</p>
+              <div className="event-share">
+                <button type="button" className="button secondary event-share-trigger" onClick={()=>void shareEvent()}>
+                  <Share2 size={17} aria-hidden="true"/> Share event
+                </button>
+                {shareStatus && <span className="event-share-feedback" role="status">{shareStatus}</span>}
+                {shareLink && <div className="event-share-feedback">
+                  <label className="field">Share event link<input readOnly value={shareLink} onFocus={event=>event.currentTarget.select()}/></label>
+                  <button type="button" className="plain" onClick={()=>setShareLink('')}>Close</button>
+                </div>}
+              </div>
+            </div>
             {event.promoter && <div className="event-promoter-details">
               <Link className="plain event-promoter" href={promoterProfileHref(event.promoter.slug,eventPageHref)}>
                 <Avatar image={event.promoter.avatar} size={33}/>

@@ -545,10 +545,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .event-top>span{text-align:center;font-size:1rem;font-weight:700}
 .event-back,.event-desktop-save .save-event,.event-mobile-save .save-event{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--panel);border:1px solid var(--line);color:var(--text)}
 .event-back:hover{background:var(--soft)}
-.event-share{position:relative}
-.event-share-feedback{position:absolute;inset-block-start:calc(100% + 8px);inset-inline-end:0;z-index:4;width:max-content;max-width:min(280px,calc(100vw - 32px));padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);font-size:.85rem}
-.event-share-feedback .field{margin-block-end:8px}
-.event-share-feedback input{width:100%}
 .event-desktop-save .save-event,.event-mobile-save .save-event{position:static}
 .event-desktop-save .save-event[aria-pressed="true"],.event-mobile-save .save-event[aria-pressed="true"]{background:#20251a;border-color:var(--saved);color:var(--saved)}
 .event-page{min-width:0;padding:11px 0 53px}
@@ -561,6 +557,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .event-title-row h1{font-size:clamp(1.9rem,4.1vw,3.7rem);letter-spacing:-.025em;overflow-wrap:anywhere}
 .event-price{flex:none;max-width:50%;border-radius:99px;padding:7px 12px;background:var(--saved);color:#121207;font-weight:750;line-height:1.2;overflow-wrap:anywhere}
 .event-subtitle{color:var(--muted);font-size:.9rem}
+.event-summary-row{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+.event-share{position:relative;margin-inline-start:auto}
+.event-share-trigger.button{min-height:44px;padding:7px 13px;gap:7px;font-size:.85rem}
+.event-share-feedback{position:absolute;inset-block-start:calc(100% + 8px);inset-inline-end:0;z-index:4;width:max-content;max-width:min(280px,calc(100vw - 32px));padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);font-size:.85rem}
+.event-share-feedback .field{margin-block-end:8px}
+.event-share-feedback input{width:100%}
 .event-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:19px 0;padding:15px 0;border-block:1px solid var(--line)}
 .event-facts dt{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.82rem}
 .event-facts dt svg{flex:none}

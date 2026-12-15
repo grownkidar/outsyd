@@ -98,6 +98,7 @@
   .event-top.wrap,.workspace-header.wrap{width:calc(100% - 6.6%);padding-left:calc(clamp(148px,15vw,165px) + clamp(16px,2vw,28px))}
   .event-page .event-layout{max-width:1260px;margin-inline:auto}
   .event-top>span{justify-self:start}
+  .event-top{grid-template-columns:44px 1fr}
   .pro-plan[data-plan="premium"] .pro-plan-cover h3{font-size:clamp(1.48rem,2.88vw,2.65rem)}
   .storefront-header{position:sticky;top:0;z-index:70;background:var(--lime);color:#080d01}
   .storefront-header-inner{--logo-width:clamp(92px,10vw,152px);--header-gap:clamp(10px,1.85vw,27px);width:calc(100% - 6.6%);
