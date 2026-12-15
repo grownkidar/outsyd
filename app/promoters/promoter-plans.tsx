@@ -3,12 +3,13 @@
 import { useState } from 'react';
 import { Check } from 'lucide-react';
 import { money } from '@/lib/catalog';
-import { freeProPlan,proPlans,proPrice,type BillingCycle,type ProAccess,type ProPlan } from '@/lib/pro-plans';
+import { freeProPlan,proPlans,proPrice,type BillingCycle,type ProAccess,type ProBilling,type ProPlan } from '@/lib/pro-plans';
 
 const cards = [freeProPlan,...proPlans] as const;
 
-export function PromoterPlans({available,pending,busy,renewing,active,disclosureAccepted,onDisclosure,onFree,onSubscribe}:{
+export function PromoterPlans({available,checkoutBlock,pending,busy,renewing,active,disclosureAccepted,onDisclosure,onFree,onSubscribe}:{
   available:Record<ProPlan,Record<BillingCycle,boolean>>;pending:{plan:ProPlan;cycle:BillingCycle}|null;
+  checkoutBlock:ProBilling['checkoutBlock'];
   busy:boolean;renewing:boolean;active:ProAccess;disclosureAccepted:boolean|null;
   onDisclosure:(accepted:boolean)=>Promise<void>;onFree:()=>void;onSubscribe:(plan:ProPlan,cycle:BillingCycle)=>void;
 }) {
@@ -67,7 +68,10 @@ export function PromoterPlans({available,pending,busy,renewing,active,disclosure
         </article>;
       })}
     </div>
-    {!available.basic[cycle] && !available.premium[cycle] && <p className="notice">Paid checkout will be available once Paystack is connected.</p>}
+    {!available.basic[cycle] && !available.premium[cycle] && <p className="notice">{checkoutBlock==='account_email_check'
+      ? 'Paid checkout is temporarily unavailable while we configure linked-email verification.'
+      : checkoutBlock==='billing_configuration' ? 'Paid checkout setup is incomplete.'
+        : 'Paystack plans are still being set up for this billing cycle.'}</p>}
     <div className="profile-panel pro-panel stack">
       <p>Paid features and the Early Access checkmark activate after Paystack confirms payment. Once official identity verification is available, you’ll need to complete it to retain your checkmark.</p>
       <label className="choice"><input type="checkbox" checked={accepted} disabled={busy || savingDisclosure!==null}

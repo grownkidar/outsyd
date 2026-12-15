@@ -15,6 +15,11 @@
     "sync:media": "node --env-file-if-exists=.env.local scripts/sync-media.mjs",
     "design:figma": "node design/figma/build.mjs"
   },
+  "overrides": {
+    "viem": { "ws": "8.23.2" },
+    "@reown/appkit-wallet": { "zod": "4.6.7" },
+    "solc": { "tmp": "0.2.7" }
+  },
   "dependencies": {
     "@electric-sql/pglite": "0.6.3",
     "@openzeppelin/contracts": "5.6.1",
@@ -24,6 +29,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "jose": "6.3.1",
+    "jsqr": "1.4.0",
     "lucide-react": "1.91.0",
     "next": "16.5.1",
     "qrcode": "1.5.4",

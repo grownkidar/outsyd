@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/server/request-body';
 import { z } from 'zod';
 import { organizerDecisions,proBadgeStates } from '@/lib/organizer';
 import { authenticate } from '@/lib/server/auth';
@@ -59,7 +60,7 @@ export function GET(request:Request) {
 export function POST(request:Request) {
   return answer(async()=>{
     const actor = await admin(request);
-    const body = await request.json().catch(()=>null);
+    const body = await readJson(request);
     const privileged = identityAction.safeParse(body);
     if (privileged.success) {
       if (proDomain()!=='live') throw new RequestError('Live rollout controls are available in the live workspace.',403);
@@ -73,7 +74,7 @@ export function POST(request:Request) {
       if (result.error) throw result.error;
       return {saved:true};
     }
-    if (body?.action==='settings') {
+    if (body && typeof body==='object' && 'action' in body && body.action==='settings') {
       const input = settings.safeParse(body);
       if (!input.success) throw new RequestError('Check the grace period, retry limit and reminder days.',400);
       const {graceDays,retryLimit,reminderDays} = input.data;

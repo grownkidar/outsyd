@@ -142,7 +142,7 @@ function AccountPromoterPortal({reference,showPlans,showProfile}:PortalProps) {
         <button className="button secondary" disabled={busy} onClick={()=>go({action:'manage'})}>Manage subscription</button>
       </div>}
       {billing.domain==='test' && <p className="notice">Paystack test mode. Use a test card for this workspace.</p>}
-      <PromoterPlans available={billing.available} pending={billing.pending} busy={busy} renewing={billing.renewing}
+      <PromoterPlans available={billing.available} checkoutBlock={billing.checkoutBlock} pending={billing.pending} busy={busy} renewing={billing.renewing}
         active={billing.access} disclosureAccepted={billing.disclosureAccepted} onDisclosure={changeDisclosure} onFree={chooseFree}
         onSubscribe={(plan,cycle)=>go({action:'checkout',plan,cycle,disclosure:earlyAccessDisclosure})}/>
     </>}

@@ -4,8 +4,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { emptyActivity, type Activity, type MemberSettings, type Preferences } from '@/lib/activity';
 import { useAccount } from './account';
 import { useMemberPreferences } from './member-preferences';
+import { useNotificationSound } from './notification-sound';
 
-type Update = {action:'read'|'deactivate'|'reactivate'}
+type Update = {action:'read'|'deactivate'|'reactivate'} | {action:'view-ticket';id:string}
   | {action:'respond';id:string;status:'accepted'|'rejected'};
 type State = {owner:string;data:Activity;error:string};
 type PreferenceControls = {value:MemberSettings|null;saving:boolean;error:string;load:()=>void;change:(key:keyof Preferences,value:boolean)=>void};
@@ -27,6 +28,8 @@ export function ActivityProvider({children}:{children:ReactNode}) {
   const refresh = useCallback(()=>setReload((value)=>value+1),[]);
   const {replace:replaceSettings,...settings} = useMemberPreferences(accountId,api,refresh);
   const current = state?.owner === accountId ? state : null;
+  const sound = settings.value?.preferences.notificationSound ?? current?.data.preferences.notificationSound ?? true;
+  useNotificationSound(accountId,current && !current.error && !current.data.deactivated ? current.data.notifications : undefined,sound);
 
   useEffect(()=>{
     if (!accountId) { setState(null); return; }

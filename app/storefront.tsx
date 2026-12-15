@@ -10,6 +10,7 @@ import type { storefrontCatalog } from '@/lib/server/storefront-catalog';
 import { AuthEntry,accessContext } from './auth-entry';
 import { useAccount } from './account';
 import { Avatar } from './avatar';
+import { automaticCityOption,useBrowseLocation } from './browse-location';
 import { EventCard } from './event-card';
 import { DesktopLanding } from './landing';
 import { DesktopRail } from './desktop-rail';
@@ -24,6 +25,9 @@ type Catalog = Awaited<ReturnType<typeof storefrontCatalog>>;
 type CatalogInfo = Pick<Catalog,'demo'|'sandbox'> & {cities:string[];source:Promise<Catalog>};
 type Browse = (page:'home'|'discover',filters?:DiscoverFilters)=>void;
 const ALL = 'All events';
+const ALL_CITIES = '@all';
+const FOLLOWING_CITY = '@following';
+const emptyCities:string[] = [];
 
 function homeLocation(chosen:string,profileCity:string,cities:string[]) {
   return chosen || cities.find(city=>cityKey(city)===cityKey(profileCity)) || profileCity
@@ -33,12 +37,11 @@ function homeLocation(chosen:string,profileCity:string,cities:string[]) {
 export function Storefront({catalog,promptForProfile,initialMemberLayout}:{catalog:Promise<Catalog>;promptForProfile:boolean;initialMemberLayout:boolean}) {
   const [accountPrompt,setAccountPrompt] = useState<'sign-in'|'sign-up'|'promoters'|'profile'|'discover'|null>(promptForProfile ? 'profile' : null);
   const [homeSearch,setHomeSearch] = useState('');
-  const [chosenCity,setChosenCity] = useState('');
   const [info,setInfo] = useState<CatalogInfo>();
   const params = useSearchParams();
   const tab = params.get('tab') === 'discover' ? 'discover' : 'home';
   const category = params.get('category') || ALL;
-  const city = params.get('city') ?? '';
+  const cityFilter = params.get('city') ?? '';
   const query = params.get('q') ?? '';
   const collection = collections.find(([key])=>key===params.get('collection'))?.[0];
   const {ready,signedIn,profile,profileLoading} = useAccount();
@@ -48,11 +51,13 @@ export function Storefront({catalog,promptForProfile,initialMemberLayout}:{catal
   const desktopMemberLayout = signedIn || (!ready && initialMemberLayout);
   const mobileMemberLayout = signedIn || restoringAccount;
   const loading = info?.source!==catalog || (isHome && restoringAccount);
-  const cities = info?.cities ?? [];
-  const homeCity = homeLocation(chosenCity,profile?.city.trim() ?? '',cities);
-  const cityOptions = cities.includes(homeCity) ? cities : [homeCity,...cities];
+  const cities = info?.cities ?? emptyCities;
+  const {manualCity,detectedCity,chooseCity} = useBrowseLocation(cities);
+  const homeCity = homeLocation(manualCity || detectedCity,profile?.city.trim() ?? '',cities);
+  const discoverCity = cityFilter===ALL_CITIES ? '' : cityFilter || homeCity;
+  const cityOptions = [...new Set([homeCity,discoverCity,...cities].filter(Boolean))];
   const firstName = profile?.fullName.trim().split(/\s+/)[0];
-  const activeFilters = {city,category:category===ALL ? undefined : category,collection,q:query};
+  const activeFilters = {city:cityFilter,category:category===ALL ? undefined : category,collection,q:query};
   const collectionTitle = collections.find(([key])=>key===collection)?.[1];
 
   useLayoutEffect(()=>{
@@ -92,9 +97,10 @@ export function Storefront({catalog,promptForProfile,initialMemberLayout}:{catal
         <input type="search" value={homeSearch} maxLength={100} onChange={event=>setHomeSearch(event.target.value)} placeholder="Search events" aria-label="Search events"/>
       </form>
       {desktopMemberLayout ? <div className="storefront-tools" aria-label="Location and notifications" inert={restoringAccount}>
-        <CityPicker city={homeCity} options={cityOptions} change={setChosenCity} loading={restoringAccount && !profile}/>
+        <CityPicker city={homeCity} options={cityOptions} change={chooseCity} automatic={!manualCity} loading={restoringAccount && !profile}/>
         <NotificationBell/>
       </div> : <>
+        <div className="storefront-guest-location"><CityPicker city={homeCity} options={cityOptions} change={chooseCity} automatic={!manualCity}/></div>
         <nav className="storefront-links" aria-label="Browse Outsyd">
           <button type="button" aria-haspopup="dialog" onClick={()=>setAccountPrompt('discover')}>Discover Events</button>
           <Link href="/promoters" onClick={event=>{
@@ -119,7 +125,7 @@ export function Storefront({catalog,promptForProfile,initialMemberLayout}:{catal
               : <strong>{firstName ? 'Hello, '+firstName+'!' : 'Welcome to Outsyd'}</strong>}
           </div>
           <div className="mobile-home-tools" inert={restoringAccount}>
-            <CityPicker city={homeCity} options={cityOptions} change={setChosenCity} loading={restoringAccount && !profile}/>
+            <CityPicker city={homeCity} options={cityOptions} change={chooseCity} automatic={!manualCity} loading={restoringAccount && !profile}/>
             <NotificationBell mobile/>
           </div>
         </> : <button type="button" className="mobile-home-mark" aria-label="Outsyd home" onClick={()=>browse('home')}>
@@ -140,7 +146,9 @@ export function Storefront({catalog,promptForProfile,initialMemberLayout}:{catal
                 <label className="search"><Search size={19} aria-hidden="true"/>
                   <input type="search" placeholder="Search events" aria-label="Search events" value={query} maxLength={100} onChange={event=>updateFilters({q:event.target.value})}/>
                 </label>
-                <div className="discover-city"><CityPicker city={city} options={cities} change={value=>updateFilters({city:value})} allowAll loading={loading}/></div>
+                <div className="discover-city"><CityPicker city={discoverCity} options={cityOptions}
+                  change={value=>updateFilters({city:value===automaticCityOption ? undefined : value || ALL_CITIES})}
+                  automatic={!cityFilter} allowAll loading={loading}/></div>
                 {signedIn && <div className="discover-mobile-bell"><NotificationBell mobile/></div>}
               </div>
             </div>
@@ -152,7 +160,7 @@ export function Storefront({catalog,promptForProfile,initialMemberLayout}:{catal
             </div>}
             <Suspense fallback={null}>
               <CatalogContent catalog={catalog} onReady={setInfo} isHome={false} loading={loading} homeCity={homeCity}
-                browse={browse} filters={activeFilters} updateFilters={updateFilters}/>
+                discoverCity={discoverCity} browse={browse} filters={activeFilters} updateFilters={updateFilters}/>
             </Suspense>
           </section>}
         {isHome && <Suspense fallback={null}>
@@ -171,9 +179,9 @@ export function Storefront({catalog,promptForProfile,initialMemberLayout}:{catal
   </>;
 }
 
-function CatalogContent({catalog,onReady,isHome,loading,homeCity,browse,filters,updateFilters}:{
+function CatalogContent({catalog,onReady,isHome,loading,homeCity,discoverCity='',browse,filters,updateFilters}:{
   catalog:Promise<Catalog>;onReady:(info:CatalogInfo)=>void;isHome:boolean;loading:boolean;homeCity:string;
-  browse:Browse;filters:DiscoverFilters;updateFilters:(changes:DiscoverFilters)=>void;
+  discoverCity?:string;browse:Browse;filters:DiscoverFilters;updateFilters:(changes:DiscoverFilters)=>void;
 }) {
   const data = use(catalog);
   const {events,unavailable} = data;
@@ -187,11 +195,11 @@ function CatalogContent({catalog,onReady,isHome,loading,homeCity,browse,filters,
   const {api,accountId} = useAccount();
   const [searchHistory,setSearchHistory] = useState<{accountId:string;interests:SearchInterest[]}>();
   const results = useMemo(()=>{
-    const {category,city,collection,q} = filters;
+    const {category,collection,q} = filters;
     return isHome ? [] : events.filter(item=>
-      (!category || item.category===category) && (!city || cityKey(city)===cityKey(item.city))
+      (!category || item.category===category) && (!discoverCity || cityKey(discoverCity)===cityKey(item.city))
       && (!collection || item.collections?.some(key=>key===collection)) && matchesEventSearch(item,q ?? ''));
-  },[events,filters.category,filters.city,filters.collection,filters.q,isHome]);
+  },[events,filters.category,discoverCity,filters.collection,filters.q,isHome]);
 
   useEffect(()=>{
     if (!accountId || !isHome) return;
@@ -276,12 +284,14 @@ function CatalogContent({catalog,onReady,isHome,loading,homeCity,browse,filters,
   </div>;
 }
 
-function CityPicker({city,options,change,allowAll=false,loading=false}:{
-  city:string;options:string[];change:(city:string)=>void;allowAll?:boolean;loading?:boolean;
+function CityPicker({city,options,change,automatic,allowAll=false,loading=false}:{
+  city:string;options:string[];change:(city:string)=>void;automatic:boolean;allowAll?:boolean;loading?:boolean;
 }) {
   return <label className={allowAll ? 'city city-picker' : 'city city-picker home-city-picker'} data-loading={loading}>
     <VenueIcon size={16}/>
-    <select aria-label={allowAll ? 'Filter by city' : 'Browse events in your city'} value={city} disabled={loading} onChange={event=>change(event.target.value)}>
+    <select aria-label={allowAll ? 'Filter by city' : 'Browse events in your city'} value={automatic ? FOLLOWING_CITY : city} disabled={loading} onChange={event=>change(event.target.value)}>
+      {automatic && <option value={FOLLOWING_CITY} disabled>{city} · Home location</option>}
+      <option value={automaticCityOption}>{allowAll ? 'Use home location' : 'Use current location'}</option>
       {allowAll && <option value="">All cities</option>}
       {options.map(item=><option key={item} value={item}>{item}</option>)}
     </select>

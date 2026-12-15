@@ -12,6 +12,7 @@ import { freeProPlan,freeTicketLimitKobo,proPlans,type ProAccess } from '@/lib/p
 import { useAccount } from '../account';
 import { Avatar } from '../avatar';
 import { PageSkeleton } from '../page-skeleton';
+import { QuantityStepper } from '../quantity-stepper';
 import { PremiumEventTools } from './premium-event-tools';
 import { OrganizerFields } from './organizer-form';
 
@@ -36,8 +37,12 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
     : [{...emptyTier,key:'preset-Regular',custom:false,saved:false}]);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
+  const [customerLimit,setCustomerLimit] = useState(event?.max_tickets_per_user ?? 1);
+  const [transactionLimit,setTransactionLimit] = useState(Math.min(event?.max_tickets_per_transaction ?? 10,event?.max_tickets_per_user ?? 1));
   const nextCustomTier = useRef(0);
-  const nextTier = standardTicketTiers.find(name=>!rows.some(row=>!row.custom && row.name===name) && (name!=='Table' || category==='Nightlife'));
+  const canAddRegular = premium && !rows.some(row=>row.name==='Regular');
+  const nextTier = standardTicketTiers.find(name=>!rows.some(row=>!row.custom && row.name===name) &&
+    (!canAddRegular || name!=='Regular') && (name!=='Table' || category==='Nightlife'));
   const hasRoom = rows.length<maxPromoterTicketTiers;
 
   function updateTier(key:string,fields:Partial<Tier>) {
@@ -47,6 +52,10 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
   function addCustomTier() {
     const key = 'custom-'+nextCustomTier.current++;
     setRows(items=>[...items,{...emptyTier,key,name:'',custom:true,saved:false}]);
+  }
+
+  function addPresetTier(name: typeof standardTicketTiers[number]) {
+    setRows(items=>[...items,{...emptyTier,name,key:'preset-'+name,custom:false,saved:false}]);
   }
 
   async function save(form:FormEvent<HTMLFormElement>) {
@@ -82,7 +91,9 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
         ...(event ? {id:event.id} : {}),title:value('title'),description:value('description'),venue:value('venue'),city:value('city'),
         starts_at:lagosTime(value('starts')),ends_at:lagosTime(value('ends')),category,image_url:imageUrl,
         ...(!free ? {ratings_enabled:fields.has('ratings_enabled')} : {}),
-        published:value('publish')==='yes',max_tickets_per_user:premium ? Number(value('maximum')) : 1,
+        published:value('publish')==='yes',max_tickets_per_user:free ? 1 : customerLimit,
+        ...(premium ? {max_tickets_per_transaction:transactionLimit,ticket_transfers_allowed:fields.has('ticket_transfers_allowed'),
+          countdown_enabled:fields.has('countdown_enabled')} : {}),
         promoter_featured:premium && fields.has('featured'),ticket_types:ticketTypes,
       });
     } catch (cause) {
@@ -101,19 +112,28 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
       <label className="field">Ends (WAT)<input name="ends" type="datetime-local" required defaultValue={lagosInput(event?.ends_at)}/></label>
       {!free && <label className="choice"><input type="checkbox" name="ratings_enabled" defaultChecked={event?.ratings_enabled}/>
         Enable ratings for ticket buyers</label>}
+      {premium && <label className="choice"><input type="checkbox" name="countdown_enabled" defaultChecked={event?.countdown_enabled}/>
+        Show a countdown to the start on the event page and purchased tickets</label>}
       <label className="field pro-wide">Description<textarea name="description" required minLength={10} maxLength={8000} rows={4} defaultValue={event?.description}/></label>
       <label className="field pro-wide">{event ? 'Replace cover image' : 'Cover image'}<input name="cover" type="file" accept="image/jpeg,image/png,image/webp"/>
         <span className="muted">JPG, PNG or WebP up to 4 MB.</span>
       </label>
+      {!free && <QuantityStepper label="Maximum tickets per customer" value={customerLimit} max={10}
+        description="Across all purchases for this event." disabled={busy} onChange={value=>{
+          setCustomerLimit(value);
+          setTransactionLimit(current=>Math.min(current,value));
+        }}/>}
       {premium && <>
-        <label className="field">Tickets per buyer<input name="maximum" type="number" min={1} max={10} required defaultValue={event?.max_tickets_per_user ?? 1}/></label>
+        <QuantityStepper label="Maximum tickets per transaction" value={transactionLimit} max={customerLimit} disabled={busy} onChange={setTransactionLimit}/>
+        <label className="choice"><input name="ticket_transfers_allowed" type="checkbox" defaultChecked={event?.ticket_transfers_allowed ?? true}/> Allow ticket transfers</label>
         <label className="choice"><input name="featured" type="checkbox" defaultChecked={event?.promoter_featured}/> Include in featured discovery</label>
       </>}
       <fieldset className="pro-wide pro-tiers"><legend>Ticket tiers</legend>
         {free && <p className="muted">Each ticket can cost up to {money(freeTicketLimitKobo)}.</p>}
         {rows.map(row=>{
           const readOnly = row.custom && !premium;
-          const removable = row.custom ? premium && (!row.saved || !event?.published)
+          const removable = row.name==='Regular' ? premium
+            : row.custom ? premium && (!row.saved || !event?.published)
             : !event?.published && (row.name==='VIP' || row.name==='VVIP');
           return <div className="pro-tier" key={row.key}>
             <div className="pro-tier-name">
@@ -126,7 +146,7 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
             </div>
             <label className="field">Price (₦)<input min={50} max={free ? freeTicketLimitKobo/100 : 2000000} step="0.01" type="number" required readOnly={readOnly} value={row.price_kobo/100}
               onChange={e=>updateTier(row.key,{price_kobo:Math.round(Number(e.target.value)*100)})}/></label>
-            <label className="field">Capacity<input min={1} max={100000} type="number" required readOnly={readOnly} value={row.capacity}
+            <label className="field">Total quantity<input min={1} max={100000} type="number" required readOnly={readOnly} value={row.capacity}
               onChange={e=>updateTier(row.key,{capacity:Number(e.target.value)})}/></label>
             {!free && <label className="field">ETH price<input name={'eth-'+row.key} inputMode="decimal" placeholder="Optional" readOnly={readOnly}
               pattern="[0-9]+([.][0-9]{1,18})?" defaultValue={row.eth_wei ? formatEther(BigInt(row.eth_wei)) : undefined}/></label>}
@@ -136,8 +156,8 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
           </div>;
         })}
         {hasRoom && (nextTier || premium) && <div className="pro-actions">
-          {nextTier && <button type="button" className="button secondary" disabled={busy}
-            onClick={()=>setRows(items=>[...items,{...emptyTier,name:nextTier,key:'preset-'+nextTier,custom:false,saved:false}])}><Plus size={17}/> Add {nextTier}</button>}
+          {canAddRegular && <button type="button" className="button secondary" disabled={busy} onClick={()=>addPresetTier('Regular')}><Plus size={17}/> Add Regular</button>}
+          {nextTier && <button type="button" className="button secondary" disabled={busy} onClick={()=>addPresetTier(nextTier)}><Plus size={17}/> Add {nextTier}</button>}
           {premium && <button type="button" className="button secondary" disabled={busy} onClick={addCustomTier}><Plus size={17}/> Add custom tier</button>}
         </div>}
       </fieldset>
@@ -168,15 +188,13 @@ function PublicProfile({profile,registration,save,reload}:{profile:PromoterProfi
     const data = new FormData(form.currentTarget);
     void run(()=>save(Object.fromEntries(data)),'Promoter profile saved.');
   }
-  function changePhoto(file:File|null) {
+  function changePhoto(file:File) {
     void run(async()=>{
-      if (file && file.size>3*1024*1024) throw new Error('Choose an image smaller than 3 MB.');
-      const result = file
-        ? await api<{profile:PromoterProfile}>('/api/promoters?upload=avatar',{method:'POST',body:file})
-        : await api<{profile:PromoterProfile}>('/api/promoters',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'remove-avatar'})});
+      if (file.size>3*1024*1024) throw new Error('Choose an image smaller than 3 MB.');
+      const result = await api<{profile:PromoterProfile}>('/api/promoters?upload=avatar',{method:'POST',body:file});
       setAvatar(result.profile.avatar);
       reload();
-    },file ? 'Promoter photo updated.' : 'Promoter photo removed.');
+    },'Promoter photo updated.');
   }
   return <section className="profile-panel pro-panel">
     <div className="pro-heading"><h2>Public promoter profile</h2>{profile && <Link className="plain" href={promoterProfileHref(profile.slug,'/promoters?view=profile')}>View profile</Link>}</div>
@@ -187,7 +205,6 @@ function PublicProfile({profile,registration,save,reload}:{profile:PromoterProfi
           <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Upload promoter photo" disabled={busy}
             onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';if (file) changePhoto(file);}}/>
         </label>
-        {avatar && <button type="button" className="plain" disabled={busy} onClick={()=>changePhoto(null)}>Remove photo</button>}
       </div>
     </div>}
     <form className="pro-form" onSubmit={submit}>
@@ -256,7 +273,7 @@ export function PromoterWorkspace({access,test,showProfile,onManage,managing}:{a
     {!free && data && totals && tab!=='profile' && <div className="pro-overview">
       <div><span>Tickets sold</span><strong>{totals.sold.toLocaleString()}</strong></div>
       <div><span>NGN sales</span><strong>{money(totals.revenue)}</strong></div>
-      <div><span>Checked in</span><strong>{totals.checkedIn.toLocaleString()}</strong></div>
+      <div><span>Tickets activated</span><strong>{totals.checkedIn.toLocaleString()}</strong></div>
     </div>}
     {data && tab==='events' && <>
       <div ref={editor}>{editing!==undefined && <EventEditor key={editing?.id ?? 'new'} event={editing} premium={premium} free={free} cancel={()=>setEditing(undefined)}
@@ -266,7 +283,7 @@ export function PromoterWorkspace({access,test,showProfile,onManage,managing}:{a
           <button className="button primary" onClick={()=>setEditing(null)}><Plus size={18}/> Create event</button>
         </div>
         {free && <p className="muted">Create and publish events with tickets up to {money(freeTicketLimitKobo)}.</p>}
-        {!free && !premium && <p className="muted">Basic includes up to five upcoming published events and one ticket per buyer per event.</p>}
+        {!free && !premium && <p className="muted">Basic includes up to five upcoming published events and one ticket per transaction.</p>}
         {data.events.length===0 && <div className="pro-empty"><CalendarDays size={24}/><p>No events yet.</p></div>}
         <div className="pro-event-list">{data.events.map(item=>{
           const metric = data.metrics.find(row=>row.event_id===item.id);
@@ -274,11 +291,11 @@ export function PromoterWorkspace({access,test,showProfile,onManage,managing}:{a
             <img src={item.image_url} alt="" width={80} height={64}/>
             <div><h3>{item.title}</h3>
               <p className="muted">{eventDate(item.starts_at)} · {item.city} · {item.published ? 'Published' : 'Draft'}</p>
-              {!free && <p className="muted">{metric?.sold ?? 0} sold · {metric?.checked_in ?? 0} checked in</p>}</div>
+              {!free && <p className="muted">{metric?.sold ?? 0} sold · {metric?.checked_in ?? 0} activated</p>}</div>
             <div className="pro-actions">
               {(!free || !item.published || item.promoter_free_listing) && <button className="plain" onClick={()=>setEditing(item)}>Edit</button>}
               {item.published && <Link className="plain" href={eventHref(item.slug)}>Event link</Link>}
-              {!free && <Link className="plain" href={'/promoters/check-in?event='+item.id}><ScanLine size={17}/> Check in</Link>}
+              {!free && <Link className="plain" href={'/promoters/check-in?event='+item.id}><ScanLine size={17} aria-hidden="true"/> Activate tickets</Link>}
               {premium && <button className="plain" aria-expanded={selectedTools===item.id} onClick={()=>setSelectedTools(selectedTools===item.id ? undefined : item.id)}>Event tools</button>}
             </div>
           </article>;

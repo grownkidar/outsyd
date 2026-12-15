@@ -2,7 +2,7 @@ import { parseAbi,type Address } from 'viem';
 import { authenticate } from '@/lib/server/auth';
 import { answer,db,RequestError } from '@/lib/server/db';
 import { requireActiveMember } from '@/lib/server/member-settings';
-import { hasHostedDatabase } from '@/lib/server/mode';
+import { hasHostedDatabase,paystackTestMode } from '@/lib/server/mode';
 import { chainClient,configuredChain } from '@/lib/server/payments';
 import { requireOrganizerAdmin } from '@/lib/server/promoter-registration';
 import { ticketRpcUrl } from '@/lib/server/ticket-rpc';
@@ -23,7 +23,8 @@ export function GET(request:Request) {
     const view = new URL(request.url).searchParams.get('view');
     const transfers = view === 'transfers' ? 'ticket_transfers!inner' : 'ticket_transfers';
     let query = db().from('tickets').select(`id,chain_id,contract_address,token_id,owner_wallet,mint_hash,minted_at,attempts,retry_after,orders!inner(ticket_types!inner(name,events!inner(title))),${transfers}(id,status,tx_hash,to_wallet)`)
-      .eq('chain_id',chain.id).order('created_at',{ascending:false}).limit(12)
+      .eq('chain_id',chain.id).eq('orders.ticket_types.events.is_test',paystackTestMode())
+      .order('created_at',{ascending:false}).limit(12)
       .order('created_at',{referencedTable:'ticket_transfers',ascending:false}).limit(3,{referencedTable:'ticket_transfers'});
     if (view === 'pending') query = query.is('minted_at',null);
     if (view === 'transfers') query = query.eq('ticket_transfers.status','pending');

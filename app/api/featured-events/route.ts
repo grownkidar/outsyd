@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/server/request-body';
 import { revalidateTag } from 'next/cache';
 import { z } from 'zod';
 import { featureProblems } from '@/lib/event-discovery';
@@ -29,7 +30,7 @@ const change = z.object({id:z.uuid(),featured:z.boolean()});
 export function PATCH(request:Request) {
   return answer(async()=>{
     const catalog = await catalogue(request);
-    const input = change.safeParse(await request.json().catch(()=>null));
+    const input = change.safeParse(await readJson(request));
     if (!input.success) throw new RequestError('Choose a valid event.',400);
     const {id,featured} = input.data;
     const event = catalog.events.find(item=>item.id===id);

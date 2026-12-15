@@ -14,7 +14,7 @@ import { Sheet } from '../sheet';
 import { setThemePreference, useThemePreference, type ThemePreference } from '../theme';
 
 const notifications = [
-  ['eventNews','New events'],['eventEnded','Events that ended'],['payments','Payments'],['tickets','Ticket updates'],['collectibles','Collectible offers'],
+  ['notificationSound','Notification sounds'],['eventNews','New events'],['eventEnded','Events that ended'],['payments','Payments'],['tickets','Ticket updates'],['collectibles','Collectible offers'],
 ] as const;
 const eventOptions = [['localEventsOnly','Notify me about events in my city'],['interestsOnly','Notify me about events matching my interests']] as const;
 

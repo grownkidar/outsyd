@@ -10,7 +10,7 @@ export const proPlans = [
       'Up to five upcoming published events',
       'Public promoter profile with a separate photo and event history',
       'Set prices and capacity for standard ticket tiers',
-      'One ticket per buyer per event',
+      'Set a limit per customer across all purchases, with one ticket per transaction',
       'Enable ratings from verified ticket buyers',
       'Secure ticket sales and payments',
       'Digital tickets and QR check-in',
@@ -26,7 +26,8 @@ export const proPlans = [
       'Everything in Basic',
       'Unlimited event listings',
       'Name, price and manage up to eight ticket tiers per event',
-      'Allow up to 10 tickets per buyer per event',
+      'Set a separate limit per transaction and control whether tickets can be transferred',
+      'Countdown to the start on event pages and purchased tickets',
       'Bulk ticket distribution for guests and teams',
       'Advanced sales and revenue analytics',
       'Submit eligible events for Featured Events',
@@ -52,6 +53,7 @@ export type ProBilling = {
   access:ProAccess;
   pending:{plan:ProPlan;cycle:BillingCycle;reference:string}|null;
   available:Record<ProPlan,Record<BillingCycle,boolean>>;
+  checkoutBlock:'billing_configuration'|'account_email_check'|null;
   domain:'live'|'test';
   renewing:boolean;
   disclosureAccepted:boolean|null;

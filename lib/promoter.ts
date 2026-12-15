@@ -23,14 +23,18 @@ export const promoterEventSchema = z.object({
   id:z.uuid().optional(),title:z.string().trim().min(2).max(100),description:z.string().trim().min(10).max(8000),
   venue:z.string().trim().min(2).max(150),city:z.string().trim().min(1).max(100),category:z.string().trim().min(1).max(60),
   starts_at:z.iso.datetime(),ends_at:z.iso.datetime(),image_url:image,published:z.boolean(),max_tickets_per_user:z.number().int().min(1).max(10),
-  ratings_enabled:z.boolean().optional(),
+  max_tickets_per_transaction:z.number().int().min(1).max(10).optional(),ticket_transfers_allowed:z.boolean().optional(),
+  ratings_enabled:z.boolean().optional(),countdown_enabled:z.boolean().optional(),
   promoter_featured:z.boolean(),ticket_types:z.array(tier).max(maxPromoterTicketTiers),
 }).refine(value=>new Set(value.ticket_types.map(item=>item.name.toLowerCase())).size===value.ticket_types.length,'Use a different name for each ticket tier.')
+  .refine(value=>value.max_tickets_per_transaction===undefined || value.max_tickets_per_transaction<=value.max_tickets_per_user,
+    'The limit per transaction must be at or below the limit per customer.')
   .refine(value=>!value.ticket_types.some(item=>item.name==='Table') || value.category.toLowerCase()==='nightlife','Table tickets are available for nightlife events.');
 
 export type PromoterEventInput = z.infer<typeof promoterEventSchema>;
-export type PromoterEvent = Omit<PromoterEventInput,'id'|'ticket_types'> & {
+export type PromoterEvent = Omit<PromoterEventInput,'id'|'ticket_types'|'max_tickets_per_transaction'> & {
   id:string;slug:string;is_test:boolean;promoter_verified_at:string|null;promoter_free_listing:boolean;
+  max_tickets_per_transaction:number|null;
   ticket_types:(PromoterEventInput['ticket_types'][number]&{id:string})[];
 };
 export type PromoterProfileInput = z.infer<typeof promoterProfileSchema>;

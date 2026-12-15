@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { randomUUID } from 'node:crypto';
-import { proPlans,proPrice,proReferencePrefix,type BillingCycle,type ProAccess,type ProPlan } from '@/lib/pro-plans';
+import { proPlans,proPrice,proReferencePrefix,type BillingCycle,type ProAccess,type ProBilling,type ProPlan } from '@/lib/pro-plans';
 import { linkedEmail } from './auth';
 import { db,RequestError,required } from './db';
 import { hasHostedDatabase,paystackTestMode } from './mode';
@@ -20,7 +20,7 @@ type Membership = {
   privy_did:string;domain:Domain;checkout_id:string;plan:ProPlan;cycle:BillingCycle;provider_plan:string;
   customer_code:string;customer_id:number;subscription_code:string|null;provider_status:string|null;paid_until:string;
 };
-type GatewayPlan = {id:number;plan_code:string;amount:number;interval:string;currency:string;domain:Domain};
+type GatewayPlan = {id:number;plan_code:string;amount:number;interval:string;currency:string;domain:Domain;is_archived?:boolean;is_deleted?:boolean};
 type Charge = {
   reference:string;amount:number;currency:string;domain:Domain;status:string;channel:string;paid_at:string;
   customer:{id:number;customer_code:string;email:string};plan?:unknown;plan_object?:{plan_code?:string};
@@ -40,6 +40,14 @@ const providerPlan = (plan:ProPlan,cycle:BillingCycle) => process.env['PAYSTACK_
 const validCode = (value:unknown,prefix:string):value is string =>
   typeof value === 'string' && value.startsWith(prefix+'_') && /^[A-Z]+_[a-zA-Z0-9]+$/.test(value);
 const validReference = (value:unknown):value is string => typeof value === 'string' && /^[a-zA-Z0-9.=_-]{1,120}$/.test(value);
+
+function proCheckoutBlock():ProBilling['checkoutBlock'] {
+  if (!hasHostedDatabase() || !/^sk_(test|live)_/.test(process.env.PAYSTACK_SECRET_KEY?.trim() ?? '') || !process.env.APP_URL?.trim()) {
+    return 'billing_configuration';
+  }
+  if (!process.env.PRIVY_APP_SECRET?.trim()) return 'account_email_check';
+  return null;
+}
 
 async function getMembership(did:string) {
   if (!hasHostedDatabase()) return null;
@@ -72,12 +80,12 @@ export async function saveProDisclosure(did:string,accepted:boolean,restore=fals
 
 export async function proStatus(did:string) {
   const domain = proDomain();
-  const billingReady = Boolean(hasHostedDatabase() && process.env.PAYSTACK_SECRET_KEY && process.env.APP_URL && process.env.PRIVY_APP_SECRET);
+  const checkoutBlock = proCheckoutBlock();
   const available = Object.fromEntries(proPlans.map(({id})=>[id,{
-    monthly:billingReady && validCode(providerPlan(id,'monthly'),'PLN'),
-    annually:billingReady && validCode(providerPlan(id,'annually'),'PLN'),
+    monthly:!checkoutBlock && validCode(providerPlan(id,'monthly'),'PLN'),
+    annually:!checkoutBlock && validCode(providerPlan(id,'annually'),'PLN'),
   }]));
-  if (!hasHostedDatabase()) return {access:null as ProAccess,pending:null,available,domain,renewing:false,disclosureAccepted:null,registration:registrationStatus(null),badge:null,history:[]};
+  if (!hasHostedDatabase()) return {access:null as ProAccess,pending:null,available,checkoutBlock,domain,renewing:false,disclosureAccepted:null,registration:registrationStatus(null),badge:null,history:[]};
   const [membership,grant,open,registration,badge,history,verification,disclosureAccepted] = await Promise.all([
     getMembership(did),getProGrant(did,domain),
     db().from('pro_checkouts').select('id,plan,cycle').eq('privy_did',did).eq('domain',domain).is('paid_at',null).maybeSingle(),
@@ -96,7 +104,7 @@ export async function proStatus(did:string) {
   const access:ProAccess = useGrant ? {plan:grant.plan,source:'grant',paidUntil:grant.expires_at} : paid ? {
     plan:paid.plan,source:'paystack',cycle:paid.cycle,paidUntil:paid.paid_until,status:paid.provider_status,
   } : registration?.free_activated_at && registration.organizer_status==='approved' ? {plan:'free'} : null;
-  return {access,pending:open.data ? {...open.data,reference:proReferencePrefix+open.data.id} : null,available,domain,
+  return {access,pending:open.data ? {...open.data,reference:proReferencePrefix+open.data.id} : null,available,checkoutBlock,domain,
     registration:registrationStatus(registration),badge:badge.data,
     verification:badge.data?.startsWith('waived_') ? {...verification,deadline:null,status:'waived'} : verification,
     disclosureAccepted,administrator:isOrganizerAdmin(did),
@@ -119,13 +127,19 @@ async function gatewayPlan(code:string) {
 export async function startProCheckout(did:string,plan:ProPlan,cycle:BillingCycle) {
   const code = providerPlan(plan,cycle);
   const domain = proDomain();
-  if (!hasHostedDatabase() || !validCode(code,'PLN') || !process.env.PAYSTACK_SECRET_KEY || !process.env.APP_URL || !process.env.PRIVY_APP_SECRET) {
+  const checkoutBlock = proCheckoutBlock();
+  if (checkoutBlock==='account_email_check') throw new RequestError('Paid checkout is unavailable while the linked-email service is being configured.',503);
+  if (checkoutBlock || !validCode(code,'PLN')) {
     throw new RequestError('Paystack checkout for this plan is awaiting configuration.',503);
   }
   const amount = proPrice(proPlans.find(({id})=>id===plan)!.monthlyKobo,cycle);
   await requireOrganizer(did,domain);
   if (await getProGrant(did,domain)) throw new RequestError('Your complimentary Outsyd Pro access is already active.',409);
-  const [gateway,email] = await Promise.all([gatewayPlan(code),linkedEmail(did),requireCompletedProfile(did)]);
+  const [gateway,email,disclosureAccepted] = await Promise.all([
+    gatewayPlan(code),linkedEmail(did),proDisclosure(did),requireCompletedProfile(did),
+  ]);
+  if (!disclosureAccepted) throw new RequestError('Accept the Early Access terms before subscribing.',409);
+  if (gateway.is_archived || gateway.is_deleted) throw new RequestError('This Paystack plan is temporarily unavailable.',503);
   if (gateway.plan_code!==code || gateway.amount!==amount || gateway.currency!=='NGN' || gateway.domain!==domain || gateway.interval!==cycle) {
     throw new RequestError('This Paystack plan has a different price, currency, or billing interval.',503);
   }

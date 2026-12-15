@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { PromoterDashboard,PromoterEvent,PromoterEventInput,PromoterProfile,PromoterProfileInput } from '@/lib/promoter';
 import { normalizeUsername } from '@/lib/profile';
 import { ticketChainMatchesMode } from '@/lib/ticket-chains';
+import type { EventActivationReport,TicketActivation } from '@/lib/ticket-view';
 import { db,promoterAvatarUrl,RequestError } from './db';
 import { linkedWalletAddresses } from './auth';
 import { proDomain } from './pro-billing';
@@ -11,7 +12,7 @@ import { requireCompletedProfile } from './profiles';
 import { promoterRegistration,registrationStatus } from './promoter-registration';
 import { verifyEntryCode } from './ticket-entry';
 
-const eventFields = 'id,slug,title,description,starts_at,ends_at,venue,city,category,image_url,published,is_test,max_tickets_per_user,ratings_enabled,promoter_featured,promoter_verified_at,promoter_free_listing,ticket_types(id,name,price_kobo,eth_wei,capacity,active)';
+const eventFields = 'id,slug,title,description,starts_at,ends_at,venue,city,category,image_url,published,is_test,max_tickets_per_user,max_tickets_per_transaction,ticket_transfers_allowed,ratings_enabled,countdown_enabled,promoter_featured,promoter_verified_at,promoter_free_listing,ticket_types(id,name,price_kobo,eth_wei,capacity,active)';
 const profileFields = 'slug,name,city,bio,avatar_object';
 const testDomain = () => proDomain()==='test';
 
@@ -34,7 +35,7 @@ export async function promoterDashboard(did:string,page:number):Promise<Promoter
   const [profile,registration,list,metrics] = await Promise.all([
     plan==='free' ? {data:null,error:null} : database.from('promoter_profiles').select(profileFields).eq('privy_did',did).eq('is_public',true).maybeSingle(),
     plan==='free' ? null : promoterRegistration(did,proDomain()),
-    database.from('events').select(eventFields,{count:'exact'}).eq('promoter_did',did).eq('is_test',testDomain())
+    database.from('events').select(eventFields,{count:'exact'}).eq('promoter_did',did).eq('is_test',testDomain()).is('ticket_types.removed_at',null)
       .order('starts_at',{ascending:false}).range(page*20,page*20+19),
     plan==='free' ? {data:[],error:null} : database.rpc('outsyd_promoter_metrics',{p_actor:did,p_domain:proDomain()}),
   ]);
@@ -94,11 +95,12 @@ export async function savePromoterEvent(did:string,input:PromoterEventInput) {
   return {id:data};
 }
 
-async function ownEvent(did:string,event:string) {
-  await requirePro(did,'premium');
-  const {data,error} = await db().from('events').select('id').eq('id',event).eq('promoter_did',did).eq('is_test',testDomain()).maybeSingle();
+async function ownEvent(did:string,event:string,minimum:'basic'|'premium'='premium') {
+  await requirePro(did,minimum);
+  const {data,error} = await db().from('events').select('id,title').eq('id',event).eq('promoter_did',did).eq('is_test',testDomain()).maybeSingle();
   expected(error);
   if (!data) throw new RequestError('Event not found in your workspace.',404);
+  return data;
 }
 async function accountForUsername(value:string) {
   const {data,error} = await db().from('profiles').select('privy_did').eq('details->>username',normalizeUsername(value)).maybeSingle();
@@ -155,13 +157,59 @@ export async function distribute(did:string,id:string,event:string,tier:string,u
   return {count:data};
 }
 
-export async function checkInPromoterTicket(did:string,event:string,code:string) {
-  const ticket = verifyEntryCode(code);
-  const {data,error} = await db().rpc('outsyd_check_in_ticket',{
-    p_actor:did,p_event:event,p_ticket:ticket.ticket,p_wallet:ticket.wallet,p_transfer:ticket.transfer,
-  });
+export async function createEventActivationLink(did:string,event:string) {
+  await ownEvent(did,event,'basic');
+  const links = db().from('promoter_activation_links');
+  const created = await links.upsert({event_id:event},{onConflict:'event_id',ignoreDuplicates:true});
+  expected(created.error);
+  const {data,error} = await links.select('id').eq('event_id',event).single();
   expected(error);
-  return {checkedInAt:data};
+  return {link:data!.id as string};
+}
+
+export async function eventActivationReport(did:string,event:string,page:number):Promise<EventActivationReport> {
+  const {title} = await ownEvent(did,event,'basic');
+  const database = db();
+  const pageSize = 25;
+  const [link,log] = await Promise.all([
+    database.from('promoter_activation_links').select('id').eq('event_id',event).maybeSingle(),
+    database.from('promoter_checkins').select('ticket_id,checked_in_at,scanned_by,tickets!inner(owner_did,orders!inner(ticket_types!inner(name)))',{count:'exact'})
+      .eq('event_id',event).order('checked_in_at',{ascending:false}).order('ticket_id').range(page*pageSize,(page+1)*pageSize-1),
+  ]);
+  expected(link.error);expected(log.error);
+  const rows = log.data as unknown as {
+    ticket_id:string;checked_in_at:string;scanned_by:string;
+    tickets:{owner_did:string|null;orders:{ticket_types:{name:string}}};
+  }[];
+  const people = [...new Set(rows.flatMap(row=>[row.scanned_by,row.tickets.owner_did]).filter((id):id is string=>Boolean(id)))];
+  const profiles = people.length ? await database.from('profiles').select('privy_did,username:details->>username').in('privy_did',people)
+    : {data:[],error:null};
+  expected(profiles.error);
+  const names = new Map(profiles.data?.map(({privy_did,username})=>[privy_did,username]));
+  return {title,link:link.data?.id ?? null,total:log.count ?? 0,pageSize,records:rows.map(row=>({
+    ticketId:row.ticket_id,tier:row.tickets.orders.ticket_types.name,activatedAt:row.checked_in_at,
+    attendee:names.get(row.tickets.owner_did ?? '') ?? null,activatedBy:names.get(row.scanned_by) ?? null,
+  }))};
+}
+
+export async function eventForActivationLink(did:string,link:string) {
+  const {data,error} = await db().rpc('outsyd_scan_link_event',{p_actor:did,p_link:link,p_domain:proDomain()})
+    .maybeSingle<{id:string;title:string}>();
+  expected(error);
+  if (!data) throw new RequestError('This scanner is unavailable for your account. Ask the promoter to check your access and link.',403);
+  return data;
+}
+
+export async function checkInPromoterTicket(did:string,link:string,code:string) {
+  const ticket = verifyEntryCode(code);
+  const event = await eventForActivationLink(did,link);
+  const {data,error} = await db().rpc('outsyd_activate_ticket',{
+    p_actor:did,p_event:event.id,p_ticket:ticket.ticket,p_wallet:ticket.wallet,p_transfer:ticket.transfer,
+    p_expires_at:new Date(ticket.exp).toISOString(),
+  }).single<TicketActivation>();
+  expected(error);
+  if (!data) throw new RequestError('Could not confirm the ticket activation.',503);
+  return data;
 }
 
 function csvCell(value:unknown) {

@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/server/request-body';
 import { z } from 'zod';
 import { authenticate } from '@/lib/server/auth';
 import { answer,db,RequestError } from '@/lib/server/db';
@@ -29,7 +30,7 @@ export function POST(request:Request) {
   return answer(async()=>{
     const did = await authenticate(request);
     await requireActiveMember(did);
-    const parsed = actions.safeParse(await request.json().catch(()=>null));
+    const parsed = actions.safeParse(await readJson(request));
     if (!parsed.success) throw new RequestError('Choose a valid subscription action.',400);
     const input = parsed.data;
     if (input.action==='checkout') return startProCheckout(did,input.plan,input.cycle);

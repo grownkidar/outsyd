@@ -2,12 +2,15 @@ import { z } from 'zod';
 import { answer, getOrder, RequestError } from '@/lib/server/db';
 import { validPaystackWebhook, verifyPayment } from '@/lib/server/payments';
 import { handleProPaystack } from '@/lib/server/pro-billing';
+import { readBody } from '@/lib/server/request-body';
 
 export function POST(request: Request) {
   return answer(async () => {
-    const raw = await request.text();
+    const raw = await readBody(request,256*1024);
     if (!validPaystackWebhook(request.headers,raw)) throw new RequestError('Invalid webhook signature.',401);
-    const event = JSON.parse(raw);
+    let event;
+    try { event = JSON.parse(raw.toString('utf8')); }
+    catch { throw new RequestError('Invalid webhook event.',400); }
     if (typeof event?.event !== 'string') throw new RequestError('Invalid webhook event.',400);
     const reference = typeof event.data?.reference === 'string' ? event.data.reference : '';
     const id = z.uuid().safeParse(reference.startsWith('outsyd-') ? reference.slice(7) : '');

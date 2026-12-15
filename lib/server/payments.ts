@@ -46,7 +46,7 @@ const paystack = <T,>(path:string,body?:object)=>requestPaystack<T>('transaction
 
 export async function checkoutUrl(order: Order, email: string) {
   if (order.checkout_url) return order.checkout_url;
-  const callback = new URL('/', required('APP_URL'));
+  const callback = new URL('/tickets', required('APP_URL'));
   const data = await paystack<{ authorization_url: string }>('initialize', {
     amount: order.price_kobo, currency: 'NGN', channels: [order.method], email,
     reference: providerRef(order.id), callback_url: callback.href,
@@ -98,11 +98,12 @@ export async function verifyPayment(order: Order, submittedHash?:string) {
   }
   if (order.method !== 'eth') {
     const reference = providerRef(order.id);
-    const data = await paystack<{ status:string; amount:number; currency:string; reference:string; channel:string; paid_at:string }>(
+    const data = await paystack<{ status:string; amount:number; currency:string; reference:string; channel:string; paid_at:string; domain:string }>(
       'verify/' + encodeURIComponent(reference),
     );
     if (data.status !== 'success') return 'pending';
-    if (data.amount !== order.price_kobo || data.currency !== 'NGN' || data.reference !== reference || order.method !== data.channel) {
+    if (data.domain !== (test ? 'test' : 'live') || data.amount !== order.price_kobo || data.currency !== 'NGN' ||
+      data.reference !== reference || order.method !== data.channel) {
       throw new Error('Paystack payment does not match the order.');
     }
     return settle(order, 'paystack:' + reference, new Date(data.paid_at));
@@ -142,17 +143,17 @@ export async function verifyPayment(order: Order, submittedHash?:string) {
   return settle(order, 'eth:' + order.chain_id + ':' + hash, new Date(Number(block.timestamp) * 1000));
 }
 
-function validHmac(value: string, message: string, key: string) {
+function validHmac(value: string, message: Uint8Array, key: string, prefix = '') {
   return /^[0-9a-f]{128}$/.test(value) && timingSafeEqual(
-    Buffer.from(value, 'hex'), createHmac('sha512', key).update(message).digest(),
+    Buffer.from(value, 'hex'), createHmac('sha512', key).update(prefix).update(message).digest(),
   );
 }
 
-export function validPaystackWebhook(headers: Headers, raw: string) {
-  const secret = process.env.PAYSTACK_WEBHOOK_SECRET;
+export function validPaystackWebhook(headers: Headers, raw: Uint8Array) {
+  const secret = process.env.PAYSTACK_WEBHOOK_SECRET?.trim();
   if (!secret) return validHmac(headers.get('x-paystack-signature') ?? '', raw, required('PAYSTACK_SECRET_KEY'));
   const parts = (headers.get('paystack-signature') ?? '').split(',').map((part) => part.trim());
   const timestamp = parts.find((part) => part.startsWith('t='))?.slice(2);
   return Boolean(timestamp && /^\d+$/.test(timestamp) && Math.abs(Date.now()/1000 - Number(timestamp)) <= 300 &&
-    parts.some((part) => part.startsWith('v1=') && validHmac(part.split(':')[1] ?? '', timestamp + '.' + raw, secret)));
+    parts.some((part) => part.startsWith('v1=') && validHmac(part.split(':')[1] ?? '', raw, secret, timestamp + '.')));
 }

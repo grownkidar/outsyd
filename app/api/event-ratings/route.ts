@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/server/request-body';
 import { z } from 'zod';
 import { authenticate } from '@/lib/server/auth';
 import { answer,db,RequestError } from '@/lib/server/db';
@@ -29,7 +30,7 @@ export function GET(request:Request) {
 export function POST(request:Request) {
   return answer(async()=>{
     const did = await member(request);
-    const input = rating.safeParse(await request.json().catch(()=>null));
+    const input = rating.safeParse(await readJson(request));
     if (!input.success) throw new RequestError('Choose a rating from one to five stars.',400);
     const {eventId,stars} = input.data;
     const {data,error} = await db().rpc('outsyd_rate_event',{p_event:eventId,p_did:did,p_test:paystackTestMode(),p_stars:stars}).single();

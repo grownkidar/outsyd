@@ -8,6 +8,7 @@ import { eventHref,money,type CheckoutAvailability,type Event,type Tier } from '
 import { profileComplete } from '@/lib/profile';
 import { withReturnPath } from './return-path';
 import { chain, useAccount } from './account';
+import { QuantityStepper } from './quantity-stepper';
 
 const methods = [['card','Debit card'], ['bank_transfer','Bank transfer'], ['eth','Ethereum (ETH)']] as const;
 type Method = typeof methods[number][0];
@@ -42,8 +43,10 @@ export default function Checkout({event,tier,selectTier,availability,requestSign
   const [promo,setPromo] = useState('');
   const [error,setError] = useState('');
   const [busy,setBusy] = useState(false);
-  const limit = event.sandbox ? 1 : event.max_tickets_per_user ?? 1;
-  const [quantity,setQuantity] = useState(Math.min(initialQuantity,limit));
+  const customerLimit = event.max_tickets_per_user ?? 1;
+  const limit = event.sandbox ? 1 : Math.min(customerLimit,event.max_tickets_per_transaction ?? customerLimit);
+  const [quantitySelection,setQuantity] = useState(initialQuantity);
+  const quantity = Math.min(quantitySelection,limit);
 
   const linkedAddresses = user?.linkedAccounts.flatMap((account) =>
     account.type === 'wallet' && account.chainType === 'ethereum' ? [account.address] : []) ?? [];
@@ -138,9 +141,8 @@ export default function Checkout({event,tier,selectTier,availability,requestSign
   const buyerReady = authenticated && !profileLoading && profileComplete(profile);
   return <form className="event-checkout-form" onSubmit={pay}>
       <TicketOptions event={event} tier={tier} selectTier={selectTier}/>
-      {limit > 1 ? <label className="field event-quantity">Quantity<select value={quantity} disabled={busy} onChange={(e)=>setQuantity(Number(e.target.value))}>
-        {Array.from({length:limit},(_,index)=><option key={index+1} value={index+1}>{index+1}</option>)}
-      </select></label> : <p className="muted">One ticket per account.</p>}
+      {limit > 1 ? <QuantityStepper label="Quantity" value={quantity} max={limit} disabled={busy} onChange={setQuantity}/>
+        : <p className="muted">{customerLimit===1 ? 'One ticket per account.' : 'One ticket per transaction.'}</p>}
       {testing ? <p className="notice">Free test ticket. The NFT is minted on the local Ethereum test network.</p> : checkoutMethod ? <>
       <fieldset><legend>Payment method</legend>{supportedMethods.map(([value,name]) =>
         <label className="choice" key={value}><input type="radio" name="method" value={value} checked={checkoutMethod === value} onChange={() => setMethod(value)}/>{name}</label>

@@ -3,12 +3,13 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, Clock, QrCode, Ticket, Wallet } from 'lucide-react';
+import { ArrowUpRight, Check, QrCode, Ticket, Wallet } from 'lucide-react';
 import { eventDate } from '@/lib/catalog';
 import { ticketChain,ticketExplorer } from '@/lib/ticket-chains';
-import { ticketMatches, ticketStatus, type TicketOrder, type TicketTab } from '@/lib/ticket-view';
+import { ticketCountdownStart, ticketMatches, ticketStatus, type TicketOrder, type TicketTab } from '@/lib/ticket-view';
 import { useAccount } from '../account';
 import { useActivity } from '../activity';
+import { EventCountdown } from '../event-countdown';
 import { PageAccess } from '../page-access';
 import { PageSkeleton } from '../page-skeleton';
 import { WorkspacePage } from '../workspace-page';
@@ -51,7 +52,7 @@ export function TicketsPage(props: Props) {
 function TicketCollection({tab,selectedTicket,reference,transfer,available,live}: Props) {
   const router = useRouter();
   const {api} = useAccount();
-  const {pending,refresh} = useActivity();
+  const {pending,unseenTickets,refresh} = useActivity();
   const [orders,setOrders] = useState<TicketOrder[] | null>(null);
   const [error,setError] = useState('');
   const [notice,setNotice] = useState('');
@@ -130,24 +131,29 @@ function TicketCollection({tab,selectedTicket,reference,transfer,available,live}
 
   return <>
     {!selectedTicket && <nav className="ticket-segments" aria-label="Ticket views">
-      {tabs.map(([key,label]) => <Link key={key} href={ticketHref(key)} aria-current={tab === key ? 'page' : undefined} scroll={false}
-        aria-label={key === 'collectibles' && pending > 0 ? `Collectibles, ${pending} pending` : undefined}>
-        {label}{key === 'collectibles' && pending > 0 && <span className="pending-count" aria-hidden="true">{pending}</span>}
-      </Link>)}
+      {tabs.map(([key,label]) => {
+        const count = key==='collectibles' ? pending : key==='tickets' ? unseenTickets : 0;
+        return <Link key={key} href={ticketHref(key)} aria-current={tab === key ? 'page' : undefined} scroll={false}
+          aria-label={count>0 ? `${label}, ${count} ${key==='collectibles' ? 'pending' : 'unseen'}` : undefined}>
+          <span>{label}</span>{count>0 && <span className="pending-count" data-wide={count>9 || undefined} aria-hidden="true">{count>99 ? '99+' : count}</span>}
+        </Link>;
+      })}
     </nav>}
-    {!selectedTicket && tab === 'tickets' && live && <Link href="/tickets/wallet" className="plain">View tickets in your Base wallet</Link>}
     {showCollectibles ? <Collectibles/> : !available ? <p className="notice">Ticket issuance is unavailable in this preview.</p> : <>
     {error && <div className="notice stack"><p role="alert">{error}</p>
       <button type="button" className="button secondary" onClick={() => setReload((count) => count + 1)}>Try again</button></div>}
     {notice && <p className="notice" role="status">{notice}</p>}
     {!orders && !error && <PageSkeleton variant={selectedTicket ? 'ticket-detail' : 'tickets'}/>}
     {orders && selectedTicket && (active
-      ? transfer && !active.sent_transfer ? <TransferTicket key={active.id} order={active} onSubmitted={()=>{
+      ? transfer && transferOpen(active,now) ? <TransferTicket key={active.id} order={active} onSubmitted={()=>{
           setNotice('Transfer submitted. It will complete after blockchain confirmation.');
           refresh();
           router.replace(ticketHref(tab),{scroll:false});
         }}/>
-        : <TicketDetail key={active.id} order={active} checking={checking} refreshPayment={() => refreshPayment(active)} tab={tab} now={now}/>
+        : transfer ? <div className="notice stack">
+          <p>{active.ticket_types?.events?.ticket_transfers_allowed===false ? 'Ticket transfers are disabled for this event.' : 'This ticket is unavailable for transfer.'}</p>
+          <Link className="plain" href={ticketHref(tab,active.id)}>Back to ticket</Link>
+        </div> : <TicketDetail key={active.id} order={active} checking={checking} refreshPayment={() => refreshPayment(active)} tab={tab} now={now}/>
       : <div className="notice stack"><p>We couldn’t find that ticket in your account.</p>
           <Link className="plain" href={ticketHref(tab)}>Back to my tickets</Link></div>)}
     {orders && !selectedTicket && (rows.length
@@ -173,23 +179,14 @@ function closeToEvent(start:string,now:number) {
   return left > 0 && left <= 3*86400000;
 }
 
-function TicketCountdown({startsAt,now}:{startsAt:string;now:number}) {
-  if (!closeToEvent(startsAt,now)) return null;
-  const seconds = Math.ceil((Date.parse(startsAt)-now)/1000);
-  const days = Math.floor(seconds/86400);
-  const parts = [Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60];
-  return <span className="ticket-countdown" role="timer" aria-label={`Event starts in ${days} days, ${parts[0]} hours, ${parts[1]} minutes and ${parts[2]} seconds`}>
-    <Clock size={15} aria-hidden="true"/><span aria-hidden="true">{days > 0 ? `${days}d ` : ''}{parts.map((value)=>String(value).padStart(2,'0')).join(':')}</span>
-  </span>;
-}
-
 function transferOpen(order:TicketOrder,now:number) {
-  return Boolean(order.tickets?.minted_at && !order.transfer_pending && !order.sent_transfer && order.ticket_types?.events
-    && Date.parse(order.ticket_types.events.starts_at) > now);
+  return Boolean(order.tickets?.minted_at && !order.transfer_pending && !order.sent_transfer && !order.activated_at && order.ticket_types?.events
+    && order.ticket_types.events.ticket_transfers_allowed!==false && Date.parse(order.ticket_types.events.starts_at) > now);
 }
 
 function TicketCard({order,tab,now}: {order:TicketOrder;tab:TicketTab;now:number}) {
   const event = order.ticket_types?.events;
+  const countdownStart = ticketCountdownStart(order);
   const owned = Boolean(order.tickets?.minted_at && !order.sent_transfer);
   return <div className="ticket-list-entry"><Link className="ticket-list-card" data-owned={owned} href={ticketHref(tab,order.id)}>
     <span className="ticket-thumbnail">
@@ -198,7 +195,7 @@ function TicketCard({order,tab,now}: {order:TicketOrder;tab:TicketTab;now:number
     <span className="ticket-list-info">
       <strong>{event?.title ?? 'Outsyd ticket'}</strong>
       {event && <><span>{eventDate(event.starts_at)}</span><span>{event.venue}, {event.city}</span></>}
-      {owned && event && <TicketCountdown startsAt={event.starts_at} now={now}/>}
+      {countdownStart && <EventCountdown startsAt={countdownStart}/>}
     </span>
     <span className="ticket-list-meta">
       {order.ticket_types?.name && <span className="ticket-tier">{order.ticket_types.name}</span>}
@@ -210,11 +207,16 @@ function TicketCard({order,tab,now}: {order:TicketOrder;tab:TicketTab;now:number
 
 function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrder;checking:boolean;refreshPayment:() => void;tab:TicketTab;now:number}) {
   const {api} = useAccount();
+  const {update} = useActivity();
+  const viewedReceipt = useRef<string|undefined>(undefined);
   const event = order.ticket_types?.events;
+  const countdownStart = ticketCountdownStart(order);
   const nft = order.tickets;
   const explorer = nft && ticketExplorer(nft.chain_id,nft.contract_address,nft.token_id);
   const sent = order.sent_transfer;
+  const activated = order.activated_at;
   const owned = Boolean(nft?.minted_at && !order.transfer_pending && !sent);
+  const canEnter = owned && !activated;
   const explorerBase = nft && ticketChain(nft.chain_id)?.blockExplorers.default.url;
   const expired = Date.parse(order.expires_at) <= Date.now();
   const [code,setCode] = useState('');
@@ -222,6 +224,15 @@ function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrde
   const [qrBusy,setQrBusy] = useState(false);
   const [qrError,setQrError] = useState('');
   const [copyStatus,setCopyStatus] = useState('');
+
+  useEffect(()=>{
+    const id = order.unseen_receipt;
+    if (!id || viewedReceipt.current===id) return;
+    viewedReceipt.current=id;
+    void update({action:'view-ticket',id}).catch(()=>{
+      if (viewedReceipt.current===id) viewedReceipt.current=undefined;
+    });
+  },[order,update]);
 
   useEffect(()=>{
     if (!entry) return;
@@ -253,7 +264,7 @@ function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrde
   }
 
   return <div className="ticket-detail">
-    {!code && owned && event && <TicketCountdown startsAt={event.starts_at} now={now}/>}
+    {!code && countdownStart && <EventCountdown startsAt={countdownStart} showLabel/>}
     <article className="ticket-stub">
       {event?.image_url && <img className="ticket-detail-photo" src={event.image_url} alt=""/>}
       <div className="ticket-stub-paper">
@@ -266,8 +277,9 @@ function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrde
           </>}
           <div><dt>Ticket reference</dt><dd className="ticket-reference">outsyd-{sent?.ticket_id ?? order.id}</dd></div>
           {sent && <div><dt>Transferred on</dt><dd>{eventDate(sent.confirmed_at,true)} WAT</dd></div>}
+          {activated && <div><dt>Activated on</dt><dd>{eventDate(activated,true)} WAT</dd></div>}
         </dl>
-        {code && owned && <div className="ticket-code"><img src={code} width="196" height="196" alt="QR code for this ticket"/>
+        {code && canEnter && <div className="ticket-code"><img src={code} width="196" height="196" alt="QR code for this ticket"/>
           <p>{entry ? 'Entry code expires in two minutes' : 'Ticket code'}</p>
           {entry && <button className="plain" type="button" onClick={()=>void navigator.clipboard.writeText(entry.code)
             .then(()=>setCopyStatus('Entry code copied.')).catch(()=>setCopyStatus('Could not copy the entry code.'))}>Copy entry code</button>}
@@ -279,10 +291,10 @@ function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrde
       <div><span>{sent ? 'Transferred to' : owned ? 'Owned by' : 'Ticket wallet'}</span><strong>{order.wallet_address}</strong></div>
       {owned && <Check size={21} aria-hidden="true"/>}
     </div>
-    <p className={owned ? 'ticket-owned' : 'muted'}>{owned
+    <p className={owned ? 'ticket-owned' : 'muted'}>{canEnter
       ? nft?.chain_id === 31337 ? 'Verified on the local Ethereum test chain' : 'Blockchain verified'
       : ticketStatus(order)}</p>
-    {owned && <div className="ticket-actions">
+    {canEnter && <div className="ticket-actions">
       {transferOpen(order,now) && <Link className="button secondary" href={ticketHref(tab,order.id,true)}>Transfer ticket</Link>}
       <button className="button primary" type="button" onClick={toggleCode} disabled={qrBusy}>
         <QrCode size={18} aria-hidden="true"/>{qrBusy ? 'Opening…' : code ? 'Hide QR code' : 'Show QR code'}

@@ -2,13 +2,13 @@ import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { storefrontCatalog } from '@/lib/server/storefront-catalog';
 import { eventHref,eventSlugPattern } from '@/lib/catalog';
-import { ticketId } from '@/lib/ticket-view';
+import { ticketPaymentReference } from '@/lib/ticket-view';
 import { homeSessionCookie } from '@/lib/home-session';
 import { Storefront } from './storefront';
 
 export default async function Home({searchParams}: {searchParams:Promise<{reference?:string|string[]; tab?:string|string[]; event?:string|string[]; profile?:string|string[]; tier?:string|string[]}>}) {
   const {reference,tab,event,profile,tier} = await searchParams;
-  if (typeof reference === 'string' && reference.startsWith('outsyd-') && ticketId.test(reference.slice(7))) {
+  if (typeof reference === 'string' && ticketPaymentReference.test(reference)) {
     redirect('/tickets?reference='+encodeURIComponent(reference));
   }
   if (typeof event === 'string' && eventSlugPattern.test(event)) {

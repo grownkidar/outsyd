@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/server/request-body';
 import { z } from 'zod';
 import { isAddress } from 'viem';
 import { authenticate, linkedWallet } from '@/lib/server/auth';
@@ -39,7 +40,7 @@ export function POST(request: Request) {
   return answer(async () => {
     const did = await authenticate(request);
     await requireActiveMember(did);
-    const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+    const parsed = bodySchema.safeParse(await readJson(request));
     if (!parsed.success) throw new RequestError('Check your checkout details and try again.',400);
     const input = parsed.data;
     if (input.action === 'test') {

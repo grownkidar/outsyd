@@ -14,6 +14,7 @@ import { AuthEntry } from '../../auth-entry';
 import Checkout,{ TicketOptions } from '../../checkout';
 import { DesktopRail } from '../../desktop-rail';
 import { SaveEvent } from '../../event-card';
+import { EventCountdown } from '../../event-countdown';
 import { useSavedEvents } from '../../saved-events';
 import { EventRating } from './event-rating';
 
@@ -72,6 +73,7 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
                 <span>{event.promoter.name}</span><ProBadge state={event.promoter.badge} compact/>
               </Link>
             </div>}
+            {event.countdown_enabled && <EventCountdown startsAt={event.starts_at} showLabel/>}
             <dl className="event-facts">
               <div><dt><CalendarDays size={17} aria-hidden="true"/> Date and time</dt>
                 <dd><time dateTime={event.starts_at}>{eventDate(event.starts_at,true)} WAT</time></dd></div>
@@ -87,6 +89,7 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
           </article>
           <section className="event-tickets profile-panel stack" id="event-tickets" tabIndex={-1} aria-labelledby="event-tickets-heading">
             <h2 id="event-tickets-heading">Tickets</h2>
+            {event.ticket_transfers_allowed===false && <p className="muted">Ticket transfers are disabled for this event.</p>}
             {tier && salesOpen ? bookingEnabled
               ? <Checkout event={event} tier={tier} selectTier={selectTier} availability={availability} mobileSave={bookmark} backHref={backHref}
                 initialQuantity={initialQuantity} requestSignIn={setAuthQuantity}

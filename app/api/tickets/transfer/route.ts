@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/server/request-body';
 import { z } from 'zod';
 import { isAddress } from 'viem';
 import { normalizeUsername,usernamePattern } from '@/lib/profile';
@@ -21,7 +22,7 @@ export function POST(request:Request) {
     const did = await authenticate(request);
     await requireActiveMember(did);
     await requireCompletedProfile(did);
-    const parsed = body.safeParse(await request.json().catch(()=>null));
+    const parsed = body.safeParse(await readJson(request));
     if (!parsed.success) throw new RequestError('Check the recipient and message before continuing.',400);
     return queueTransfer(did,parsed.data.ticketId,parsed.data.recipient,parsed.data.message);
   });

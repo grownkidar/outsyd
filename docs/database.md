@@ -76,6 +76,6 @@ Ethereum publicly exposes wallet addresses, token IDs and NFT metadata. An ETH p
 | `promoter_checkins` | Records the check-in time and staff account. One row per NFT ticket prevents a repeat scan from admitting another guest. |
 | `promoter_grants` | Records a guest ticket distribution so a retry reuses the batch. Its tickets share the normal issuance queue and capacity limits. |
 
-`events.promoter_did` ties a listing to its owner. Premium badges and featured eligibility depend on an active entitlement. Each signed entry code is valid for two minutes and is tied to the ticket’s current owner and latest confirmed transfer. The check-in function validates that state before admitting the guest.
+`events.promoter_did` ties a listing to its owner. Premium badges and featured eligibility depend on an active entitlement. Each signed entry code can activate a ticket for two minutes and is tied to the ticket’s current owner and latest confirmed transfer. The promoter scans it from **Promoters → Events → Check in**. The first eligible scan records a single activation and shows the event, tier, and activation time. A repeat scan shows the original activation time. Activated tickets stay in the buyer’s ticket list and no longer produce entry codes or accept transfers.
 
 Promoter registration, Early Access eligibility, account moderation, and verification rollout are covered in [the Outsyd Pro implementation report](outsyd-pro.md).

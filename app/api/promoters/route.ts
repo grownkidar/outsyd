@@ -1,10 +1,11 @@
+import { readJson } from '@/lib/server/request-body';
 import { z } from 'zod';
 import { promoterEventSchema,promoterProfileSchema } from '@/lib/promoter';
 import { normalizeUsername,usernamePattern } from '@/lib/profile';
 import { authenticate } from '@/lib/server/auth';
 import { answer,db,RequestError } from '@/lib/server/db';
 import { requireActiveMember } from '@/lib/server/member-settings';
-import { attendeeExport,changeTeam,checkInPromoterTicket,distribute,eventTools,promoterDashboard,requirePro,saveDiscount,savePromoterAvatar,savePromoterEvent,savePromoterProfile } from '@/lib/server/promoter-workspace';
+import { attendeeExport,changeTeam,checkInPromoterTicket,createEventActivationLink,distribute,eventActivationReport,eventForActivationLink,eventTools,promoterDashboard,requirePro,saveDiscount,savePromoterAvatar,savePromoterEvent,savePromoterProfile } from '@/lib/server/promoter-workspace';
 import { uploadedWebp } from '@/lib/server/uploaded-image';
 import { createHash } from 'node:crypto';
 
@@ -21,7 +22,8 @@ const actions = z.discriminatedUnion('action',[
   })}),
   z.object({action:z.literal('distribution'),id:uuid,event:uuid,tier:uuid,people:z.array(username).min(1).max(20)
     .refine((values)=>new Set(values).size===values.length,'Enter each username once.')}),
-  z.object({action:z.literal('check-in'),event:uuid,code:z.string().trim().max(420)}),
+  z.object({action:z.literal('activation-link'),event:uuid}),
+  z.object({action:z.literal('check-in'),link:uuid,code:z.string().trim().min(1).max(420)}),
 ]);
 
 export function GET(request:Request) {
@@ -30,6 +32,12 @@ export function GET(request:Request) {
     await requireActiveMember(did);
     const params = new URL(request.url).searchParams;
     const view = params.get('view');
+    if (view==='scanner') {
+      const link = uuid.safeParse(params.get('link'));
+      if (!link.success) throw new RequestError('Open the scanner link from your promoter.',400);
+      const {title} = await eventForActivationLink(did,link.data);
+      return {title};
+    }
     if (view==='tools' || view==='export') {
       const event = uuid.safeParse(params.get('event'));
       if (!event.success) throw new RequestError('Choose an event.',400);
@@ -37,6 +45,11 @@ export function GET(request:Request) {
     }
     const page = z.coerce.number().int().min(0).max(10000).safeParse(params.get('page') ?? '0');
     if (!page.success) throw new RequestError('Invalid page.',400);
+    if (view==='activations') {
+      const event = uuid.safeParse(params.get('event'));
+      if (!event.success) throw new RequestError('Choose an event.',400);
+      return eventActivationReport(did,event.data,page.data);
+    }
     return promoterDashboard(did,page.data);
   });
 }
@@ -61,7 +74,7 @@ export function POST(request:Request) {
       if (error) throw error;
       return {url:bucket.getPublicUrl(path).data.publicUrl};
     }
-    const parsed = actions.safeParse(await request.json().catch(()=>null));
+    const parsed = actions.safeParse(await readJson(request));
     if (!parsed.success) throw new RequestError(parsed.error.issues[0]?.message ?? 'Check the form and try again.',400);
     const input = parsed.data;
     switch (input.action) {
@@ -71,7 +84,8 @@ export function POST(request:Request) {
       case 'team': await changeTeam(did,input.event,input.username,input.remove); break;
       case 'discount': await saveDiscount(did,input.event,input.value); break;
       case 'distribution': return distribute(did,input.id,input.event,input.tier,input.people);
-      case 'check-in': return checkInPromoterTicket(did,input.event,input.code);
+      case 'activation-link': return createEventActivationLink(did,input.event);
+      case 'check-in': return checkInPromoterTicket(did,input.link,input.code);
     }
     return {saved:true};
   });

@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/server/request-body';
 import { authenticate } from '@/lib/server/auth';
 import { answer, RequestError } from '@/lib/server/db';
 import { getProfile, profileFields, saveAvatar, saveProfile } from '@/lib/server/profiles';
@@ -17,7 +18,7 @@ export function GET(request: Request) {
 export function PUT(request: Request) {
   return answer(async () => {
     const did = await activeProfileOwner(request);
-    const result = profileFields.safeParse(await request.json().catch(() => null));
+    const result = profileFields.safeParse(await readJson(request));
     if (!result.success) throw new RequestError(result.error.issues[0]?.message ?? 'Check your profile details.',400);
     return { profile: await saveProfile(did,result.data) };
   });

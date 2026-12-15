@@ -123,6 +123,7 @@
   .storefront-auth button:hover{box-shadow:0 0 0 2px #fff9}
   .storefront-header :focus-visible{outline-color:#172d04}
   .storefront-tools{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .storefront-guest-location{flex:none}
   .storefront-tools .notification-bell{width:44px;height:44px;display:grid;place-items:center;color:#fff;
     background:#11160d;border:0;border-radius:50%;position:relative}
   .storefront-tools .notification-bell:hover{background:#27301e}
@@ -184,6 +185,10 @@
 @media(701px <= width < 920px){
   .storefront-header-inner{gap:9px}
   .storefront-links{gap:9px}
+  .storefront-guest-location .home-city-picker{width:106px;padding-inline:7px}
+  .storefront-header[data-signed-in="false"] .storefront-header-inner{flex-wrap:wrap;padding-block:4px}
+  .storefront-header[data-signed-in="false"] .storefront-search{flex:1 1 104px}
+  .storefront-header[data-signed-in="false"] .storefront-links{order:1;flex:1 0 max-content;justify-content:space-between;margin-left:0}
   .pro-plan-grid{grid-template-columns:1fr}
 }
 
@@ -236,6 +241,18 @@
 .check-in-panel{max-width:660px}
 .check-in-panel>.button{justify-self:start}
 .check-in-camera{width:100%;max-height:380px;border-radius:14px;background:var(--soft)}
+.ticket-activation-result>strong{display:flex;align-items:center;gap:8px;font-size:1.08rem}
+.activation-manager{width:100%;min-width:0}
+.activation-back{display:inline-flex;gap:8px;align-items:center;justify-self:start}
+.activation-link{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.activation-link img{display:block;border-radius:12px}
+.activation-link .stack{flex:1 1 260px;min-width:0;justify-items:start}
+.activation-link .field{width:100%}
+.activation-link input,.activation-reference{font-variant-numeric:tabular-nums}
+.scanner-page{max-width:560px;padding-top:calc(24px + env(safe-area-inset-top,0px));padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+.scanner-heading{display:grid;justify-items:start;gap:16px}
+.scanner-heading img{object-fit:contain;object-position:left}
+.scanner-event-title{font-size:1.18rem;font-weight:650;overflow-wrap:anywhere}
 .event-promoter{display:inline-flex;align-items:center;gap:6px}
 .event-verified,.event-promoter svg,.public-promoter-page h1 svg{vertical-align:middle;color:var(--accent)}
 .public-promoter-page h1{font-size:clamp(1.8rem,5vw,3rem)}

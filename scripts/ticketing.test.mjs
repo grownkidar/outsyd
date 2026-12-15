@@ -7,6 +7,7 @@ import { compileTicket } from './compile.mjs';
 import { cityFeaturedEvents,recommendedEvents } from '../lib/event-discovery.ts';
 import { ticketChainMatchesMode,ticketExplorer } from '../lib/ticket-chains.ts';
 import { resolveTicketRpc } from '../lib/ticket-rpc.ts';
+import { receivedTicketId,ticketCountdownStart } from '../lib/ticket-view.ts';
 
 test('Alchemy RPC follows the configured Base network and preserves explicit RPC settings',()=>{
   assert.equal(resolveTicketRpc(8453,undefined,'test-key'),'https://base-mainnet.g.alchemy.com/v2/test-key');
@@ -14,6 +15,32 @@ test('Alchemy RPC follows the configured Base network and preserves explicit RPC
   assert.equal(resolveTicketRpc(84532,'https://rpc.example','test-key'),'https://rpc.example');
   assert.equal(resolveTicketRpc(11155111,undefined,'test-key'),undefined);
   assert.equal(resolveTicketRpc(84532,undefined,' '),undefined);
+});
+
+test('Event countdowns follow purchased tickets from the opted-in event',()=>{
+  const starts = '2027-02-20T18:00:00.000Z';
+  const eligible = {method:'card',status:'paid',tickets:{minted_at:null},ticket_types:{events:{countdown_enabled:true,starts_at:starts}}};
+  assert.equal(ticketCountdownStart(eligible),starts);
+  assert.equal(ticketCountdownStart({...eligible,method:'eth',received_transfer:{id:'transfer'}}),starts);
+  assert.equal(ticketCountdownStart({...eligible,ticket_types:{events:{starts_at:starts}}}),undefined);
+  assert.equal(ticketCountdownStart({...eligible,status:'pending',tickets:null}),undefined);
+  assert.equal(ticketCountdownStart({...eligible,method:'grant'}),undefined);
+  assert.equal(ticketCountdownStart({...eligible,sent_transfer:{ticket_id:'ticket'}}),undefined);
+  assert.equal(ticketCountdownStart({...eligible,activated_at:'2027-02-20T17:00:00.000Z'}),undefined);
+});
+
+test('Only received tickets awaiting a view can contribute to the Tickets badge',()=>{
+  const now = Date.parse('2027-01-01T00:00:00Z');
+  const ticket = {id:'ticket',method:'card',status:'paid',tickets:{minted_at:'2027-01-01T00:00:00Z'},
+    ticket_types:{events:{starts_at:'2027-01-02T00:00:00Z'}}};
+  assert.equal(receivedTicketId(ticket,now),undefined);
+  assert.equal(receivedTicketId({...ticket,method:'grant'},now),'ticket');
+  const received = {...ticket,received_transfer:{id:'new-transfer'}};
+  assert.equal(receivedTicketId(received,now),'new-transfer');
+  assert.equal(receivedTicketId({...received,sent_transfer:{ticket_id:'ticket'}},now),undefined);
+  assert.equal(receivedTicketId({...received,activated_at:'2027-01-01T00:00:00Z'},now),undefined);
+  assert.equal(receivedTicketId({...received,tickets:{minted_at:null}},now),undefined);
+  assert.equal(receivedTicketId(received,Date.parse('2027-01-03T00:00:00Z')),undefined);
 });
 
 test('Home ranks private interests and fills only eligible city placements',()=>{
@@ -160,9 +187,11 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
     await assert.rejects(sql.query('update events set rating=5 where id=$1',[freeEvent]),/free_promoter_events_without_rating/);
     assert.equal((await sql.query('select badge from outsyd_public_promoter_events_v2(array[$1]::uuid[])',[freeEvent])).rows[0].badge,null);
     assert.equal((await sql.query("select * from outsyd_promoter_metrics($1,'test')",[free])).rows.length,0);
-    await assert.rejects(save(basic,{...eventDetails,max_tickets_per_user:2}),/requires Premium/);
+    await assert.rejects(save(free,{...eventDetails,max_tickets_per_user:2}),/requires Basic or Premium/);
+    await assert.rejects(save(basic,{...eventDetails,max_tickets_per_user:2,max_tickets_per_transaction:2}),/requires Premium|require Premium/);
+    await assert.rejects(save(basic,{...eventDetails,ticket_transfers_allowed:false}),/require Premium/);
     await assert.rejects(save(basic,{...eventDetails,promoter_featured:true}),/requires Premium/);
-    const basicDetails = {...eventDetails,slug:'basic-event'};
+    const basicDetails = {...eventDetails,slug:'basic-event',max_tickets_per_user:2};
     const basicEvent = (await save(basic,basicDetails)).rows[0].id;
     const rate = (event,did,stars)=>sql.query('select * from outsyd_rate_event($1,$2,true,$3)',[event,did,stars]);
     const ratingStatus = (did,testMode=true)=>sql.query('select * from outsyd_event_member_rating_status($1,$2,$3)',[basicEvent,did,testMode]);
@@ -171,14 +200,15 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
     await assert.rejects(rate(basicEvent,staff,4),/Ratings are unavailable/);
     await save(basic,{...basicDetails,ratings_enabled:true},basicEvent);
     const {rows:[ratingTier]} = await sql.query('select id from ticket_types where event_id=$1',[basicEvent]);
-    const reserveRatingTicket = async (did)=>{
+    const reserveRatingTicket = async (did,tier=ratingTier.id,quantity=1)=>{
       const id = randomUUID();
-      await sql.query("select outsyd_reserve_event_checkout($1,$2,$3,$4,'card',84532,null,1,null)",
-        [id,ratingTier.id,did,'0x'+'1'.repeat(40)]);
+      await sql.query("select outsyd_reserve_event_checkout($1,$2,$3,$4,'card',84532,null,$5,null)",
+        [id,tier,did,'0x'+'1'.repeat(40),quantity]);
       return id;
     };
     const settleRatingTicket = (id,token)=>sql.query('select settle_outsyd_order($1,$2,now(),$3,$4)',
       [id,'paystack:rating-'+token,'0x'+'2'.repeat(40),token]);
+    await assert.rejects(reserveRatingTicket(staff,ratingTier.id,2),/checkout option/);
     const staffRatingOrder = await reserveRatingTicket(staff);
     assert.deepEqual((await ratingStatus(staff)).rows,[{can_rate:false,own_rating:null}]);
     await assert.rejects(rate(basicEvent,staff,4),/Only confirmed ticket buyers/);
@@ -200,6 +230,11 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
     assert.deepEqual((await ratingSummary()).rows,[]);
     await save(basic,{...basicDetails,ratings_enabled:true},basicEvent);
     assert.deepEqual((await ratingSummary()).rows,[{average:'3.5',votes:2}]);
+    const basicTiers = JSON.parse(tickets);
+    await save(basic,{...basicDetails,ratings_enabled:true},basicEvent,JSON.stringify([...basicTiers,{...basicTiers[0],name:'VIP'}]));
+    const {rows:[basicVip]} = await sql.query("select id from ticket_types where event_id=$1 and name='VIP'",[basicEvent]);
+    await settleRatingTicket(await reserveRatingTicket(staff,basicVip.id),'66503');
+    await assert.rejects(reserveRatingTicket(staff),/account has reached this event’s ticket limit/);
     const {rows:[profileEdit]} = await sql.query("select outsyd_save_promoter_profile($1,'test','ignored_handle',$2) as slug",[basic,{
       name:'New promoter name',city:'Abuja',description:'Independent cultural events.',category:'Collective',
       website:'https://example.com',contact:'private@example.com',social:'',evidence:'https://example.com/private',
@@ -245,21 +280,67 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
     await save(premium,premiumDraft,premiumDraftId,JSON.stringify([regular,{...custom,price_kobo:17500}]));
     assert.deepEqual(await savedCustom(),{id:initialCustom.id,price_kobo:17500});
     assert.equal((await sql.query('select id from ticket_types where event_id=$1 and name=$2',[premiumDraftId,additional.name])).rows.length,0);
+    const regularState = async ()=>(await sql.query("select id,active,removed_at is not null as removed from ticket_types where event_id=$1 and name='Regular'",[premiumDraftId])).rows[0];
+    const originalRegular = await regularState();
+    await save(premium,{...premiumDraft,published:true},premiumDraftId,JSON.stringify([custom]));
+    assert.deepEqual(await regularState(),{...originalRegular,active:false,removed:true});
+    assert.deepEqual((await sql.query('select name from ticket_types where event_id=$1 and active',[premiumDraftId])).rows,[{name:custom.name}]);
+    await save(premium,premiumDraft,premiumDraftId,JSON.stringify([regular,custom]));
+    assert.deepEqual(await regularState(),originalRegular);
+    await assert.rejects(save(basic,basicDraft,basicDraftId,JSON.stringify([vvip])),/Removing the Regular ticket tier requires Premium/);
+    const receipt = randomUUID();
+    const markView = did=>sql.query('insert into ticket_receipt_views(privy_did,receipt_id) values ($1,$2) on conflict do nothing',[did,receipt]);
+    await markView(staff);
+    await markView(staff);
+    assert.equal((await sql.query('select receipt_id from ticket_receipt_views where privy_did=$1',[staff])).rows.length,1);
+    assert.equal((await sql.query('select receipt_id from ticket_receipt_views where privy_did=$1',[basic])).rows.length,0);
+    assert.equal((await sql.query("select has_table_privilege('authenticated','public.ticket_receipt_views','select') as allowed")).rows[0].allowed,false);
     const premiumTiers = JSON.stringify([regular,vip,vvip,custom,additional]);
-    const premiumEvent = (await save(premium,{...eventDetails,max_tickets_per_user:4,promoter_featured:true,ratings_enabled:true},null,premiumTiers)).rows[0].id;
+    const premiumDetails = {...eventDetails,max_tickets_per_user:4,max_tickets_per_transaction:2,
+      ticket_transfers_allowed:false,promoter_featured:true,ratings_enabled:true};
+    await assert.rejects(save(premium,{...premiumDetails,max_tickets_per_transaction:5},null,premiumTiers),/at or below the limit per customer/);
+    const premiumEvent = (await save(premium,premiumDetails,null,premiumTiers)).rows[0].id;
+    const countdown = async id=>(await sql.query('select countdown_enabled from events where id=$1',[id])).rows[0].countdown_enabled;
+    assert.equal(await countdown(premiumEvent),false);
+    await assert.rejects(save(basic,{...eventDetails,countdown_enabled:true},basicEvent),/countdowns require Premium/);
+    await assert.rejects(save(free,{...eventDetails,countdown_enabled:true},freeEvent),/countdowns require Premium/);
+    await save(premium,{...premiumDetails,countdown_enabled:true},premiumEvent,premiumTiers);
+    assert.equal(await countdown(premiumEvent),true);
+    assert.equal(await countdown(basicEvent),false);
+    await save(premium,premiumDetails,premiumEvent,premiumTiers);
+    assert.equal(await countdown(premiumEvent),true);
+    await save(premium,{...premiumDetails,countdown_enabled:false},premiumEvent,premiumTiers);
+    assert.equal(await countdown(premiumEvent),false);
     assert.deepEqual((await sql.query('select ratings_enabled from events where id=$1',[premiumEvent])).rows,[{ratings_enabled:true}]);
     const {rows:[offer]} = await sql.query('select id from ticket_types where event_id=$1 and name=$2',[premiumEvent,custom.name]);
     await sql.query("insert into promoter_discounts(event_id,code,percent,max_uses) values($1,'GUEST20',20,1)",[premiumEvent]);
     const order = randomUUID();
     const wallet = '0x'+'1'.repeat(40);
+    const placeOrder = (id,tier,quantity,did=staff)=>sql.query(
+      "select (outsyd_reserve_event_checkout($1,$2,$3,$4,'card',84532,null,$5,null)).id",[id,tier,did,wallet,quantity]);
+    await assert.rejects(placeOrder(randomUUID(),offer.id,3),/up to 2 ticket\(s\) per transaction/);
     const book = (id,did)=>sql.query(`select (outsyd_reserve_event_checkout($1,$2,$3,$4,'card',84532,null,2,'GUEST20')).price_kobo as amount`,[id,offer.id,did,wallet]);
     assert.equal((await book(order,staff)).rows[0].amount,16000);
     assert.equal((await book(order,staff)).rows[0].amount,16000);
     await assert.rejects(book(randomUUID(),basic),/code is unavailable/);
     await sql.query('select settle_outsyd_order($1,$2,now(),$3,$4)',[order,'paystack:pro-event','0x'+'2'.repeat(40),'123']);
-    const {rows:[issued]} = await sql.query('select id from tickets where order_id=$1 order by id',[order]);
+    const {rows:groupTickets} = await sql.query('select id,token_id from tickets where order_id=$1 order by id',[order]);
+    assert.equal(groupTickets.length,2);
+    const [issued,unused] = groupTickets;
+    assert.notEqual(issued.id,unused.id);
+    assert.notEqual(issued.token_id,unused.token_id);
+    const {rows:[premiumVip]} = await sql.query("select id from ticket_types where event_id=$1 and name='VIP'",[premiumEvent]);
+    const separateOrder = randomUUID();
+    await placeOrder(separateOrder,premiumVip.id,1);
+    await assert.rejects(placeOrder(randomUUID(),premiumVip.id,2),/account has reached this event’s ticket limit/);
+    await sql.query('select settle_outsyd_order($1,$2,now(),$3,$4)',[separateOrder,'paystack:separate-pro-event','0x'+'2'.repeat(40),'124']);
+    const {rows:[separate]} = await sql.query('select id,token_id from tickets where order_id=$1',[separateOrder]);
+    assert.equal(new Set([issued.id,unused.id,separate.id]).size,3);
+    assert.equal(new Set([issued.token_id,unused.token_id,separate.token_id]).size,3);
+    await assert.rejects(save(premium,premiumDetails,premiumEvent,JSON.stringify([regular,vip,vvip,{...custom,capacity:1},additional])),
+      /Capacity cannot be lower than tickets already sold or reserved/);
     assert.equal((await sql.query('select chain_id from tickets where id=$1',[issued.id])).rows[0].chain_id,84532);
-    await sql.query('update tickets set minted_at=now(),mint_hash=$2 where order_id=$1',[order,'0x'+'a'.repeat(64)]);
+    await sql.query('update tickets set minted_at=now(),mint_hash=$2 where order_id=$1 or order_id=$3',[order,'0x'+'a'.repeat(64),separateOrder]);
     const checkin = (did,event)=>sql.query('select outsyd_check_in_ticket($1,$2,$3,$4,null)',[did,event,issued.id,wallet]);
     await assert.rejects(checkin(free,freeEvent),/unavailable for this account/);
     await assert.rejects(checkin(basic,premiumEvent),/unavailable for this account/);
@@ -268,8 +349,64 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
       fullName:'Test Staff',username:'test_staff',phone:'+2348000000004',address:'123 Example Street',city:'Lagos',dateOfBirth:'1994-06-12',gender:'nonbinary',
     }]);
     await sql.query('insert into promoter_team(event_id,member_did) values($1,$2)',[premiumEvent,staff]);
-    assert.equal((await checkin(staff,premiumEvent)).rows.length,1);
+    const createLink = event=>sql.query('insert into promoter_activation_links(event_id) values($1) on conflict(event_id) do nothing returning id',[event]);
+    const {rows:[scanner]} = await createLink(premiumEvent);
+    const {rows:[basicScanner]} = await createLink(basicEvent);
+    const {rows:[freeScanner]} = await createLink(freeEvent);
+    assert.deepEqual((await createLink(premiumEvent)).rows,[]);
+    assert.deepEqual((await sql.query('select id from promoter_activation_links where event_id=$1',[premiumEvent])).rows,[scanner]);
+    const scannerEvent = async (actor,link=scanner.id,domain='test')=>(await sql.query(
+      'select * from outsyd_scan_link_event($1,$2,$3)',[actor,link,domain])).rows;
+    assert.deepEqual(await scannerEvent(premium),[{id:premiumEvent,title:eventDetails.title}]);
+    assert.deepEqual(await scannerEvent(staff),await scannerEvent(premium));
+    assert.equal((await scannerEvent(basic,basicScanner.id))[0].id,basicEvent);
+    assert.deepEqual(await scannerEvent(basic),[]);
+    assert.deepEqual(await scannerEvent(staff,basicScanner.id),[]);
+    assert.deepEqual(await scannerEvent(free,freeScanner.id),[]);
+    assert.deepEqual(await scannerEvent(premium,scanner.id,'live'),[]);
+    assert.deepEqual(await scannerEvent(premium,randomUUID()),[]);
+    const {rows:[scannerGrants]} = await sql.query(`select
+      has_table_privilege('anon','promoter_activation_links','select') as anon_links,
+      has_function_privilege('authenticated','outsyd_scan_link_event(text,uuid,text)','execute') as user_scanner`);
+    assert.deepEqual(scannerGrants,{anon_links:false,user_scanner:false});
+    const activate = (actor,ticket,expiry,walletAddress=wallet,transferId=null)=>sql.query(
+      'select * from outsyd_activate_ticket($1,$2,$3,$4,$5,$6)',[actor,premiumEvent,ticket,walletAddress,transferId,expiry]);
+    const freshCode = new Date(Date.now()+120000).toISOString();
+    const expiredCode = new Date(Date.now()-120000).toISOString();
+    await assert.rejects(activate(staff,unused.id,expiredCode),/code has expired/);
+    const {rows:[first]} = await activate(staff,issued.id,freshCode);
+    assert.equal(first.already_activated,false);
+    assert.equal(first.ticket_tier,custom.name);
+    const {rows:[duplicate]} = await activate(premium,issued.id,expiredCode);
+    assert.equal(duplicate.already_activated,true);
+    assert.deepEqual(duplicate.activated_at,first.activated_at);
     await assert.rejects(checkin(premium,premiumEvent),/already checked in/);
+    const receiver = '0x'+'9'.repeat(40);
+    const send = ticket=>sql.query('select queue_outsyd_transfer($1,$2,$3,null,$4,null) as job',[ticket,staff,wallet,receiver]);
+    await assert.rejects(send(issued.id),/activated ticket cannot be transferred/);
+    await assert.rejects(send(unused.id),/transfers are disabled/);
+    await save(premium,{...premiumDetails,ticket_transfers_allowed:true},premiumEvent,premiumTiers);
+    const {rows:[queued]} = await send(unused.id);
+    await save(premium,premiumDetails,premiumEvent,premiumTiers);
+    assert.deepEqual((await send(unused.id)).rows,[queued]);
+    await assert.rejects(send(separate.id),/transfers are disabled/);
+    await assert.rejects(activate(staff,unused.id,freshCode),/transfer in progress/);
+    const transferLease = randomUUID();
+    await sql.query('select claim_outsyd_transfer($1,84532,$2,true)',[transferLease,'0x'+'2'.repeat(40)]);
+    await sql.query('update ticket_transfers set tx_hash=$1 where id=$2',['0x'+'b'.repeat(64),queued.job]);
+    await sql.query('select confirm_outsyd_transfer($1,$2)',[queued.job,transferLease]);
+    await assert.rejects(activate(staff,unused.id,freshCode),/not valid for this event/);
+    assert.equal((await activate(staff,unused.id,freshCode,receiver,queued.job)).rows[0].already_activated,false);
+    assert.equal((await activate(staff,separate.id,freshCode)).rows[0].already_activated,false);
+    assert.equal((await activate(staff,separate.id,freshCode)).rows[0].already_activated,true);
+    const {rows:activationLog} = await sql.query(`select c.ticket_id,c.scanned_by,t.name from promoter_checkins c
+      join tickets n on n.id=c.ticket_id join orders o on o.id=n.order_id join ticket_types t on t.id=o.ticket_type_id
+      where c.event_id=$1 order by c.ticket_id`,[premiumEvent]);
+    assert.deepEqual(activationLog,[...groupTickets.map(item=>({ticket_id:item.id,scanned_by:staff,name:custom.name})),
+      {ticket_id:separate.id,scanned_by:staff,name:'VIP'}].sort((a,b)=>a.ticket_id.localeCompare(b.ticket_id)));
+    await sql.query('delete from promoter_team where event_id=$1 and member_did=$2',[premiumEvent,staff]);
+    assert.deepEqual(await scannerEvent(staff),[]);
+    await assert.rejects(activate(staff,issued.id,freshCode),/unavailable for this account/);
     await pay(premiumCheckout,'renewal-test',1000000,60,'SUB_test');
     await pay(premiumCheckout,'renewal-test',1000000,90,'SUB_test');
     const {rows:[membership]} = await sql.query('select paid_until from pro_memberships where privy_did=$1',[premium]);
@@ -485,14 +622,17 @@ test('database enforces availability, stable order IDs, payment idempotency, min
     assert.deepEqual(await mergePreferences(profileDid,{interestsOnly:true,payments:false}),{
       localEventsOnly:true,interestsOnly:true,payments:false,
     });
+    assert.deepEqual(await mergePreferences(profileDid,{notificationSound:false}),{
+      localEventsOnly:true,interestsOnly:true,payments:false,notificationSound:false,
+    });
     assert.deepEqual(await mergePreferences(bulkBuyer,{eventNews:false}),{eventNews:false});
     assert.deepEqual(await mergePreferences(profileDid,{localEventsOnly:false}),{
-      localEventsOnly:false,interestsOnly:true,payments:false,
+      localEventsOnly:false,interestsOnly:true,payments:false,notificationSound:false,
     });
     await sql.query('update member_settings set deactivated_at=now() where privy_did=$1',[profileDid]);
     assert.equal(await mergePreferences(profileDid,{payments:true}),null);
     const {rows:[savedSettings]} = await sql.query('select preferences,read_through from member_settings where privy_did=$1',[profileDid]);
-    assert.deepEqual(savedSettings.preferences,{localEventsOnly:false,interestsOnly:true,payments:false});
+    assert.deepEqual(savedSettings.preferences,{localEventsOnly:false,interestsOnly:true,payments:false,notificationSound:false});
     assert.ok(savedSettings.read_through);
     await sql.exec('reset role; set role anon;');
     await assert.rejects(sql.query('select * from orders'), /permission denied/);

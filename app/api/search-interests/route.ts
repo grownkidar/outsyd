@@ -1,3 +1,4 @@
+import { readJson } from '@/lib/server/request-body';
 import { z } from 'zod';
 import { searchInterestDays,type SearchInterest } from '@/lib/event-discovery';
 import { authenticate } from '@/lib/server/auth';
@@ -30,7 +31,7 @@ export function POST(request:Request) {
   return answer(async()=>{
     const did = await authenticate(request);
     await requireActiveMember(did);
-    const parsed = input.safeParse(await request.json().catch(()=>null));
+    const parsed = input.safeParse(await readJson(request));
     if (!parsed.success) throw new RequestError('Invalid event categories.',400);
     const searched_at = new Date().toISOString();
     const interests:SearchInterest[] = [...new Set(parsed.data)].map(category=>({category,searched_at}));

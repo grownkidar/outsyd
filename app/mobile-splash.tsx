@@ -1,5 +1,11 @@
+import { ticketPaymentReference } from '@/lib/ticket-view';
+
 // Run before the first paint. A resumed document never runs this script again.
 export const initializeMobileSplash = `(() => {
+  if (location.pathname === '/tickets' || location.pathname === '/') {
+    const references = new URLSearchParams(location.search).getAll('reference');
+    if (references.length === 1 && ${ticketPaymentReference}.test(references[0])) return;
+  }
   const phoneViewport = matchMedia('(max-width: 700px)').matches;
   const rotatedPhone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 700;
   if ((!phoneViewport && !rotatedPhone) || performance.getEntriesByType('navigation')[0]?.type === 'back_forward') return;

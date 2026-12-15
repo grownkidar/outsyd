@@ -59,3 +59,7 @@ export function usePortraitBlocked() {
 export function useMobileLayout() {
   return useSyncExternalStore(subscribe,mobileLayout,serverDefault);
 }
+
+export function useHandheldScreen():boolean|undefined {
+  return useSyncExternalStore<boolean|undefined>(subscribe,isHandheldScreen,()=>undefined);
+}

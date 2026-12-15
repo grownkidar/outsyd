@@ -63,7 +63,7 @@ export function PremiumEventTools({event,action,onChange}:{event:PromoterEvent;a
     {!tools && !problem && <div className="skeleton-row" role="status" aria-label="Loading event tools"/>}
     <div className="pro-tools-grid">
       <div className="pro-tool"><h3>Check-in team</h3>
-        <p className="muted">Add an Outsyd user, then share the <Link className="plain" href={'/promoters/check-in?event='+event.id}>check-in link</Link>.</p>
+        <p className="muted">Add an Outsyd user, then open <Link className="plain" href={'/promoters/check-in?event='+event.id}>Activate tickets</Link> to get the mobile scanner link.</p>
         <form className="stack" onSubmit={form(async data=>{
           await action({action:'team',event:event.id,username:String(data.get('username')),remove:false});return 'Team member added.';
         })}>

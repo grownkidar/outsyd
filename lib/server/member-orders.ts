@@ -1,17 +1,17 @@
 import 'server-only';
-import type { TicketOrder } from '@/lib/ticket-view';
+import { receivedTicketId,type TicketOrder } from '@/lib/ticket-view';
 import { db } from './db';
 import { localOrders } from './local-tickets';
 import { hasHostedDatabase,localTestingEnabled } from './mode';
 import { linkedWalletAddresses } from './auth';
 
-const orderFields = 'id,privy_did,method,status,expires_at,paid_at,checkout_url,wallet_address,quantity,created_at,ticket_types(name,events(title,starts_at,ends_at,venue,city,image_url))';
+const orderFields = 'id,privy_did,method,status,expires_at,paid_at,checkout_url,wallet_address,quantity,created_at,ticket_types(name,events(title,starts_at,ends_at,venue,city,image_url,ticket_transfers_allowed,countdown_enabled))';
 const issuedTicketFields = `id,owner_wallet,chain_id,contract_address,token_id,mint_hash,minted_at,orders!inner(${orderFields})`;
-const ticketFields = `${issuedTicketFields},ticket_transfers(id,status,to_wallet,message,confirmed_at)`;
+const ticketFields = `${issuedTicketFields},promoter_checkins(checked_in_at),ticket_transfers(id,status,to_wallet,message,confirmed_at)`;
 type Payment = Omit<TicketOrder,'tickets'> & {created_at:string;privy_did:string};
 type Transfer = {id:string;status:string;to_wallet:string;message:string|null;confirmed_at:string|null};
 type IssuedTicket = NonNullable<TicketOrder['tickets']> & {id:string;owner_wallet:string;orders:Payment};
-type OwnedTicket = IssuedTicket & {ticket_transfers:Transfer[]};
+type OwnedTicket = IssuedTicket & {ticket_transfers:Transfer[];promoter_checkins:{checked_in_at:string}|null};
 type SentTransfer = {id:string;confirmed_at:string;to_wallet:string;tx_hash:string|null;tickets:IssuedTicket};
 
 function privatePayment({privy_did:_owner,created_at:_created,...payment}:Payment) { return payment; }
@@ -36,13 +36,14 @@ export async function memberOrders(did:string): Promise<TicketOrder[]> {
   if (walletRows.error) throw walletRows.error;
   if (sentRows.error) throw sentRows.error;
   const tickets = [...ownedRows.data,...walletRows.data] as unknown as OwnedTicket[];
-  const rows = tickets.map(({id,owner_wallet,orders,ticket_transfers,...nft})=>{
+  const rows = tickets.map(({id,owner_wallet,orders,ticket_transfers,promoter_checkins,...nft})=>{
     const received = ticket_transfers.filter((job)=>job.to_wallet === owner_wallet && job.confirmed_at)
       .sort((a,b)=>b.confirmed_at!.localeCompare(a.confirmed_at!))[0];
     return {date:received?.confirmed_at ?? orders.created_at,value:{
       ...privatePayment(orders),id,payment_order_id:orders.id,wallet_address:owner_wallet,tickets:nft,
       quantity:1,paid_at:orders.privy_did === did ? orders.paid_at : null,checkout_url:null,
       transfer_pending:ticket_transfers.some(({status})=>status === 'pending'),
+      activated_at:promoter_checkins?.checked_in_at ?? null,
       received_transfer:received?.confirmed_at ? {id:received.id,message:received.message,confirmed_at:received.confirmed_at} : undefined,
     }};
   });
@@ -55,5 +56,23 @@ export async function memberOrders(did:string): Promise<TicketOrder[]> {
       sent_transfer:{ticket_id,confirmed_at,tx_hash},
     }};
   });
-  return [...rows,...payments,...sent].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,100).map(({value})=>value);
+  const orders:TicketOrder[] = [...rows,...payments,...sent].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,100).map(({value})=>value);
+  const received = orders.flatMap(order=>{
+    const id = receivedTicketId(order);
+    return id ? [{order,id}] : [];
+  });
+  if (!received.length) return orders;
+  const views = await database.from('ticket_receipt_views').select('receipt_id').eq('privy_did',did).in('receipt_id',received.map(({id})=>id));
+  if (views.error) throw views.error;
+  const seen = new Set(views.data.map(({receipt_id})=>receipt_id));
+  for (const {order,id} of received) if (!seen.has(id)) order.unseen_receipt = id;
+  return orders;
+}
+
+export async function markTicketViewed(did:string,receiptId:string) {
+  const orders = await memberOrders(did);
+  if (!orders.some(order=>order.unseen_receipt===receiptId)) return;
+  const {error} = await db().from('ticket_receipt_views').upsert({privy_did:did,receipt_id:receiptId},
+    {onConflict:'privy_did,receipt_id',ignoreDuplicates:true});
+  if (error) throw error;
 }

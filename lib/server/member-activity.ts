@@ -67,5 +67,6 @@ export async function memberActivity(did:string):Promise<Activity> {
   const notifications = [...notices.values()].sort((a,b) => Date.parse(b.date) - Date.parse(a.date)).slice(0,100);
   return {preferences,deactivated,offers,canFulfill,notifications,
     unread:notifications.filter((notice) => notice.unread).length,
+    unseenTickets:orders.filter(order=>order.unseen_receipt).length,
     pending:offers.filter((offer) => offer.status === 'pending').length};
 }

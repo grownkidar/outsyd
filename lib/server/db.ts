@@ -37,7 +37,7 @@ export type Order = {
 
 function publishedEvents(test = paystackTestMode()) {
   const query = db().from('events')
-    .select('id,slug,title,description,starts_at,ends_at,published_at,venue,city,category,image_url,featured,is_test,collections,max_tickets_per_user,ratings_enabled,promoter_free_listing,promoter_did,ticket_types(id,name,price_kobo,eth_wei,active)')
+    .select('id,slug,title,description,starts_at,ends_at,published_at,venue,city,category,image_url,featured,is_test,collections,max_tickets_per_user,max_tickets_per_transaction,ticket_transfers_allowed,ratings_enabled,countdown_enabled,promoter_free_listing,promoter_did,ticket_types(id,name,price_kobo,eth_wei,active)')
     .eq('published',true);
   return test ? query.or('promoter_did.is.null,is_test.eq.true') : query.eq('is_test',false);
 }
@@ -69,7 +69,7 @@ export async function catalogueEvents(rows:EventRow[]):Promise<Event[]> {
     const summary = summaries.get(event.id);
     return {...event,promoter,communityRating:summary?.average ?? null,ratingCount:summary?.votes ?? 0,
       featured:event.featured || Boolean(item?.featured),featurePriority:event.featured ? 2 : Number(Boolean(item?.featured)),
-      max_tickets_per_user:promoter_did && !item?.premium ? 1 : event.max_tickets_per_user,
+      max_tickets_per_transaction:promoter_did && !item?.premium ? 1 : event.max_tickets_per_transaction,
       ticket_types:event.ticket_types.filter(tier=>tier.active)};
   });
 }
@@ -135,12 +135,13 @@ export class RequestError extends Error {
 }
 
 export async function answer(work: () => Promise<unknown>) {
+  const headers = { 'Cache-Control': 'private, no-store' };
   try {
-    return Response.json(await work(), { headers: { 'Cache-Control': 'private, no-store' } });
+    return Response.json(await work(), { headers });
   } catch (error) {
-    if (error instanceof RequestError) return Response.json({ error: error.message }, { status: error.status });
+    if (error instanceof RequestError) return Response.json({ error: error.message }, { status: error.status, headers });
     const message = error instanceof Error ? error.message : 'Database or upstream request failed';
     console.error('Outsyd request failed', message.replace(/https?:\/\/[^\s)]+/gi,'[upstream URL]'));
-    return Response.json({ error: 'The request could not be completed. Try again shortly.' }, { status: 503 });
+    return Response.json({ error: 'The request could not be completed. Try again shortly.' }, { status: 503, headers });
   }
 }
