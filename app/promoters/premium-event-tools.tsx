@@ -2,12 +2,13 @@
 
 import { useEffect,useRef,useState,type FormEvent } from 'react';
 import Link from 'next/link';
+import { isUndisclosedLocation } from '@/lib/catalog';
 import type { PromoterEvent } from '@/lib/promoter';
 import { useAccount } from '../account';
 import { lagosTime,type PromoterAction } from './promoter-workspace';
 
 type Discount = {code:string;percent:number;max_uses:number;expires_at:string|null;active:boolean};
-type Tools = {team:string[];discounts:Discount[]};
+type Tools = {team:string[];discounts:Discount[];ticketVenue:string|null};
 
 export function PremiumEventTools({event,action,onChange}:{event:PromoterEvent;action:PromoterAction;onChange:()=>void}) {
   const {api} = useAccount();
@@ -62,6 +63,21 @@ export function PremiumEventTools({event,action,onChange}:{event:PromoterEvent;a
     <div className="pro-heading"><h2>{event.title} tools</h2><button className="button secondary" disabled={busy} onClick={()=>void run(exportAttendees)}>Export attendees</button></div>
     {!tools && !problem && <div className="skeleton-row" role="status" aria-label="Loading event tools"/>}
     <div className="pro-tools-grid">
+      {tools && (isUndisclosedLocation(event.venue) || isUndisclosedLocation(event.city)) && <div className="pro-tool">
+        <h3>Ticket-only venue</h3>
+        <p className="muted">The public listing stays undisclosed. Current holders of purchased tickets see this venue in My tickets.</p>
+        <form key={tools.ticketVenue ?? ''} className="stack" onSubmit={form(async data=>{
+          const venue = String(data.get('venue') ?? '').trim();
+          await action({action:'ticket-venue',event:event.id,venue});
+          return 'Ticket venue saved.';
+        })}>
+          <label className="field">Venue and address<input name="venue" required minLength={2} maxLength={300} defaultValue={tools.ticketVenue ?? ''}/></label>
+          <button className="button secondary" disabled={busy}>Save ticket venue</button>
+          {tools.ticketVenue && <button className="plain" type="button" disabled={busy} onClick={()=>void run(async()=>{
+            await action({action:'ticket-venue',event:event.id,venue:null});return 'Ticket venue cleared.';
+          })}>Clear ticket venue</button>}
+        </form>
+      </div>}
       <div className="pro-tool"><h3>Check-in team</h3>
         <p className="muted">Add an Outsyd user, then open <Link className="plain" href={'/promoters/check-in?event='+event.id}>Activate tickets</Link> to get the mobile scanner link.</p>
         <form className="stack" onSubmit={form(async data=>{

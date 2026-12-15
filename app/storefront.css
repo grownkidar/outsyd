@@ -98,7 +98,6 @@
   .event-top.wrap,.workspace-header.wrap{width:calc(100% - 6.6%);padding-left:calc(clamp(148px,15vw,165px) + clamp(16px,2vw,28px))}
   .event-page .event-layout{max-width:1260px;margin-inline:auto}
   .event-top>span{justify-self:start}
-  .event-top{grid-template-columns:44px 1fr}
   .pro-plan[data-plan="premium"] .pro-plan-cover h3{font-size:clamp(1.48rem,2.88vw,2.65rem)}
   .storefront-header{position:sticky;top:0;z-index:70;background:var(--lime);color:#080d01}
   .storefront-header-inner{--logo-width:clamp(92px,10vw,152px);--header-gap:clamp(10px,1.85vw,27px);width:calc(100% - 6.6%);
@@ -326,8 +325,8 @@
 .pro-badge{display:inline-flex;width:fit-content;align-items:center;gap:6px;color:var(--text);font-weight:650;font-size:.76rem;line-height:1.25}
 .pro-badge svg{flex:none;color:var(--lime)}
 .pro-badge[data-tier="premium"] svg{color:var(--saved)}
-.pro-badge[data-verified="true"] svg{fill:currentColor}
-.pro-badge[data-verified="true"] svg path:last-child{stroke:#101500}
+.pro-badge[data-filled="true"] svg{fill:currentColor}
+.pro-badge[data-filled="true"] svg path:last-child{stroke:#101500}
 :root[data-theme="light"] .pro-badge svg{color:#367200}
 :root[data-theme="light"] .pro-badge[data-tier="premium"] svg{color:#786100}
 .event-promoter-details{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-block:8px}

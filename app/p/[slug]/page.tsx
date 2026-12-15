@@ -63,7 +63,7 @@ export default async function PromoterProfilePage({params,searchParams}:{params:
             <h3>{title}</h3>
             {events.map(event=><Link className="pro-event-row" href={eventHref(event.slug)} key={event.id}>
               <img src={event.image_url} width={80} height={64} alt="" loading="lazy"/>
-              <div><h4>{event.title}</h4><p className="muted">{eventDate(event.starts_at)} · {event.city}</p></div>
+              <div><h4>{event.title}</h4><p className="muted">{eventDate(event.starts_at)} · {event.city}{event.preview_only ? ' · Preview event' : ''}</p></div>
             </Link>)}
           </div>)}
         </section>

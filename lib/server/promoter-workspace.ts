@@ -1,5 +1,6 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
+import { isUndisclosedLocation } from '@/lib/catalog';
 import type { PromoterDashboard,PromoterEvent,PromoterEventInput,PromoterProfile,PromoterProfileInput } from '@/lib/promoter';
 import { normalizeUsername } from '@/lib/profile';
 import { ticketChainMatchesMode } from '@/lib/ticket-chains';
@@ -97,7 +98,7 @@ export async function savePromoterEvent(did:string,input:PromoterEventInput) {
 
 async function ownEvent(did:string,event:string,minimum:'basic'|'premium'='premium') {
   await requirePro(did,minimum);
-  const {data,error} = await db().from('events').select('id,title').eq('id',event).eq('promoter_did',did).eq('is_test',testDomain()).maybeSingle();
+  const {data,error} = await db().from('events').select('id,title,venue,city').eq('id',event).eq('promoter_did',did).eq('is_test',testDomain()).maybeSingle();
   expected(error);
   if (!data) throw new RequestError('Event not found in your workspace.',404);
   return data;
@@ -110,15 +111,25 @@ async function accountForUsername(value:string) {
 }
 
 export async function eventTools(did:string,event:string) {
-  await ownEvent(did,event);
+  const listing = await ownEvent(did,event);
   const database = db();
-  const [team,discounts] = await Promise.all([
+  const [team,discounts,location] = await Promise.all([
     database.from('promoter_team').select('profiles(details)').eq('event_id',event).limit(100),
     database.from('promoter_discounts').select('code,percent,max_uses,expires_at,active').eq('event_id',event).order('code').limit(100),
+    isUndisclosedLocation(listing.venue) || isUndisclosedLocation(listing.city)
+      ? database.from('event_ticket_venues').select('venue').eq('event_id',event).maybeSingle()
+      : {data:null,error:null},
   ]);
-  expected(team.error);expected(discounts.error);
+  expected(team.error);expected(discounts.error);expected(location.error);
   const rows = team.data as unknown as {profiles:{details:{username?:string}}|null}[];
-  return {team:rows.flatMap(({profiles})=>profiles?.details.username ? [profiles.details.username] : []),discounts:discounts.data};
+  return {team:rows.flatMap(({profiles})=>profiles?.details.username ? [profiles.details.username] : []),discounts:discounts.data,
+    ticketVenue:location.data?.venue ?? null};
+}
+
+export async function saveTicketVenue(did:string,event:string,venue:string|null) {
+  await requirePro(did,'premium');
+  const {error} = await db().rpc('outsyd_set_ticket_venue',{p_did:did,p_domain:proDomain(),p_event:event,p_venue:venue});
+  expected(error);
 }
 
 export async function changeTeam(did:string,event:string,username:string,remove:boolean) {

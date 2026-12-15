@@ -1,5 +1,6 @@
 import 'server-only';
 import { receivedTicketId,type TicketOrder } from '@/lib/ticket-view';
+import { isUndisclosedLocation } from '@/lib/catalog';
 import { db } from './db';
 import { localOrders } from './local-tickets';
 import { hasHostedDatabase,localTestingEnabled } from './mode';
@@ -57,6 +58,19 @@ export async function memberOrders(did:string): Promise<TicketOrder[]> {
     }};
   });
   const orders:TicketOrder[] = [...rows,...payments,...sent].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,100).map(({value})=>value);
+  const undisclosed = orders.filter(order=>{
+    const event = order.ticket_types?.events;
+    return order.tickets && !order.sent_transfer && order.status==='paid' && order.method!=='grant' && event &&
+      (isUndisclosedLocation(event.venue) || isUndisclosedLocation(event.city));
+  });
+  if (undisclosed.length) {
+    const {data,error} = await database.rpc('outsyd_member_ticket_venues',{
+      p_did:did,p_tickets:undisclosed.map(order=>order.id),p_wallets:await external,
+    });
+    if (error) throw error;
+    const venues = new Map<string,string>(data.map(({ticket_id,venue}:{ticket_id:string;venue:string})=>[ticket_id,venue]));
+    for (const order of undisclosed) order.private_venue=venues.get(order.id);
+  }
   const received = orders.flatMap(order=>{
     const id = receivedTicketId(order);
     return id ? [{order,id}] : [];

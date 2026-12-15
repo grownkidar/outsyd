@@ -5,7 +5,7 @@ import { normalizeUsername,usernamePattern } from '@/lib/profile';
 import { authenticate } from '@/lib/server/auth';
 import { answer,db,RequestError } from '@/lib/server/db';
 import { requireActiveMember } from '@/lib/server/member-settings';
-import { attendeeExport,changeTeam,checkInPromoterTicket,createEventActivationLink,distribute,eventActivationReport,eventForActivationLink,eventTools,promoterDashboard,requirePro,saveDiscount,savePromoterAvatar,savePromoterEvent,savePromoterProfile } from '@/lib/server/promoter-workspace';
+import { attendeeExport,changeTeam,checkInPromoterTicket,createEventActivationLink,distribute,eventActivationReport,eventForActivationLink,eventTools,promoterDashboard,requirePro,saveDiscount,savePromoterAvatar,savePromoterEvent,savePromoterProfile,saveTicketVenue } from '@/lib/server/promoter-workspace';
 import { uploadedWebp } from '@/lib/server/uploaded-image';
 import { createHash } from 'node:crypto';
 
@@ -15,6 +15,8 @@ const actions = z.discriminatedUnion('action',[
   z.object({action:z.literal('profile'),value:promoterProfileSchema}),
   z.object({action:z.literal('remove-avatar')}),
   z.object({action:z.literal('event'),value:promoterEventSchema}),
+  z.object({action:z.literal('ticket-venue'),event:uuid,venue:z.string().trim().min(2).max(300)
+    .refine(value=>!/\p{Cc}/u.test(value),'Enter the venue on a single line.').nullable()}),
   z.object({action:z.literal('team'),event:uuid,username,remove:z.boolean()}),
   z.object({action:z.literal('discount'),event:uuid,value:z.object({
     code:z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{3,20}$/),percent:z.number().int().min(1).max(50),
@@ -81,6 +83,7 @@ export function POST(request:Request) {
       case 'profile': return savePromoterProfile(did,input.value);
       case 'remove-avatar': return savePromoterAvatar(did,null);
       case 'event': return savePromoterEvent(did,input.value);
+      case 'ticket-venue': await saveTicketVenue(did,input.event,input.venue); break;
       case 'team': await changeTeam(did,input.event,input.username,input.remove); break;
       case 'discount': await saveDiscount(did,input.event,input.value); break;
       case 'distribution': return distribute(did,input.id,input.event,input.tier,input.people);

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Check, QrCode, Ticket, Wallet } from 'lucide-react';
-import { eventDate } from '@/lib/catalog';
+import { eventDate,ticketLocationLabel } from '@/lib/catalog';
 import { ticketChain,ticketExplorer } from '@/lib/ticket-chains';
 import { ticketCountdownStart, ticketMatches, ticketStatus, type TicketOrder, type TicketTab } from '@/lib/ticket-view';
 import { useAccount } from '../account';
@@ -194,7 +194,7 @@ function TicketCard({order,tab,now}: {order:TicketOrder;tab:TicketTab;now:number
     </span>
     <span className="ticket-list-info">
       <strong>{event?.title ?? 'Outsyd ticket'}</strong>
-      {event && <><span>{eventDate(event.starts_at)}</span><span>{event.venue}, {event.city}</span></>}
+      {event && <><span>{eventDate(event.starts_at)}</span><span>{ticketLocationLabel(order)}</span></>}
       {countdownStart && <EventCountdown startsAt={countdownStart}/>}
     </span>
     <span className="ticket-list-meta">
@@ -273,7 +273,7 @@ function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrde
         <dl>
           {event && <>
             <div><dt>Date and time</dt><dd>{eventDate(event.starts_at,true)} WAT</dd></div>
-            <div><dt>Venue</dt><dd>{event.venue}, {event.city}</dd></div>
+            <div><dt>Venue</dt><dd>{ticketLocationLabel(order)}</dd></div>
           </>}
           <div><dt>Ticket reference</dt><dd className="ticket-reference">outsyd-{sent?.ticket_id ?? order.id}</dd></div>
           {sent && <div><dt>Transferred on</dt><dd>{eventDate(sent.confirmed_at,true)} WAT</dd></div>}

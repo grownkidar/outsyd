@@ -545,6 +545,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .event-top>span{text-align:center;font-size:1rem;font-weight:700}
 .event-back,.event-desktop-save .save-event,.event-mobile-save .save-event{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--panel);border:1px solid var(--line);color:var(--text)}
 .event-back:hover{background:var(--soft)}
+.event-share{position:relative}
+.event-share-feedback{position:absolute;inset-block-start:calc(100% + 8px);inset-inline-end:0;z-index:4;width:max-content;max-width:min(280px,calc(100vw - 32px));padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--text);font-size:.85rem}
+.event-share-feedback .field{margin-block-end:8px}
+.event-share-feedback input{width:100%}
 .event-desktop-save .save-event,.event-mobile-save .save-event{position:static}
 .event-desktop-save .save-event[aria-pressed="true"],.event-mobile-save .save-event[aria-pressed="true"]{background:#20251a;border-color:var(--saved);color:var(--saved)}
 .event-page{min-width:0;padding:11px 0 53px}

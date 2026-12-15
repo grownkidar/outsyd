@@ -1,3 +1,5 @@
+import type { TicketOrder } from './ticket-view';
+
 export type Tier = {
   id: string;
   name: string;
@@ -45,6 +47,22 @@ export function promoterProfileHref(slug:string,from:string) {
   return '/p/'+encodeURIComponent(slug)+'?'+new URLSearchParams({from}).toString();
 }
 
+export function isUndisclosedLocation(value:string) {
+  return value.trim().toLowerCase()==='undisclosed';
+}
+
+export function eventLocationLabel(venue:string,city:string) {
+  if (isUndisclosedLocation(city)) return 'Undisclosed';
+  return [venue,city].filter(Boolean).join(', ');
+}
+
+export function ticketLocationLabel(order:TicketOrder) {
+  const event = order.ticket_types?.events;
+  if (!event) return '';
+  if (order.private_venue) return isUndisclosedLocation(event.city) ? order.private_venue : eventLocationLabel(order.private_venue,event.city);
+  return eventLocationLabel(event.venue,event.city);
+}
+
 export type Event = {
   id: string;
   slug: string;
@@ -62,6 +80,7 @@ export type Event = {
   hasAvailableTickets?: boolean;
   sandbox?: boolean;
   is_test?: boolean;
+  preview_only?: boolean;
   max_tickets_per_user?: number;
   max_tickets_per_transaction?: number | null;
   ticket_transfers_allowed?: boolean;

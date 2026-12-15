@@ -2,7 +2,7 @@ import { cache } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { eventBackHref,eventDate,eventHref,eventSlugPattern } from '@/lib/catalog';
+import { eventBackHref,eventDate,eventHref,eventLocationLabel,eventSlugPattern } from '@/lib/catalog';
 import { storefrontEvent } from '@/lib/server/storefront-catalog';
 import { EventDetail } from './event-detail';
 
@@ -28,7 +28,7 @@ export async function generateMetadata({params,searchParams}:PageProps):Promise<
   const origin = shareOrigin();
   const url = origin ? new URL(eventHref(event.slug),origin).href : undefined;
   const date = Number.isFinite(Date.parse(event.starts_at)) ? eventDate(event.starts_at) : '';
-  const location = [event.venue,event.city].filter(Boolean).join(', ');
+  const location = eventLocationLabel(event.venue,event.city);
   const summary = [[date,location].filter(Boolean).join(' · '),event.description.replace(/\s+/g,' ').trim()].filter(Boolean).join('. ');
   const description = summary.length>185 ? summary.slice(0,182).trimEnd()+'…' : summary;
   const title = event.title+' | Outsyd';
@@ -44,7 +44,7 @@ export async function generateMetadata({params,searchParams}:PageProps):Promise<
   }
   return {
     title,description,alternates:url ? {canonical:url} : undefined,
-    robots:event.is_test || event.sandbox ? {index:false} : undefined,
+    robots:event.is_test || event.sandbox || event.preview_only ? {index:false} : undefined,
     openGraph:{type:'website',siteName:'Outsyd',title:event.title,description,url,images},
     twitter:{card:'summary_large_image',title:event.title,description,images},
   };
@@ -63,6 +63,6 @@ export default async function EventPage({params,searchParams}:PageProps) {
   if (!result.event) notFound();
   const startsAt = Date.parse(result.event.starts_at);
   return <EventDetail event={result.event} availability={result.availability} demo={result.demo} backHref={backHref}
-    salesOpen={startsAt > Date.now()} initialTier={typeof tier === 'string' ? tier : undefined}
+    salesOpen={!result.event.preview_only && startsAt > Date.now()} initialTier={typeof tier === 'string' ? tier : undefined}
     initialQuantity={typeof quantity === 'string' && /^([1-9]|10)$/.test(quantity) ? Number(quantity) : 1}/>;
 }

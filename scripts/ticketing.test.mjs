@@ -263,6 +263,26 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
     assert.equal((await pay(premiumCheckout,'outsyd-pro-'+premiumCheckout,1000000,31,'SUB_test')).rows[0].paid,true);
     assert.equal(await entitlement(premium),'premium');
     assert.equal(await badge(premium),'early_access_premium');
+    const {rows:[undisclosedEvent]} = await save(premium,{...eventDetails,slug:'undisclosed-venue-test',venue:'Undisclosed'});
+    const setTicketVenue = (did,domain,event,venue)=>sql.query('select outsyd_set_ticket_venue($1,$2,$3,$4)',[did,domain,event,venue]);
+    const privateVenue = 'Suite 3, 56 Example Road';
+    await assert.rejects(setTicketVenue(basic,'test',undisclosedEvent.id,privateVenue),/requires Outsyd Pro Premium/);
+    await assert.rejects(setTicketVenue(premium,'live',undisclosedEvent.id,privateVenue),/requires Outsyd Pro Premium/);
+    await assert.rejects(setTicketVenue(premium,'test',basicEvent,privateVenue),/Event not found/);
+    await setTicketVenue(premium,'test',undisclosedEvent.id,privateVenue);
+    assert.equal((await sql.query('select venue from events where id=$1',[undisclosedEvent.id])).rows[0].venue,'Undisclosed');
+    const {rows:[undisclosedTier]} = await sql.query('select id from ticket_types where event_id=$1',[undisclosedEvent.id]);
+    const privateOrder = await reserveRatingTicket(staff,undisclosedTier.id);
+    await settleRatingTicket(privateOrder,'66504');
+    const {rows:[privateTicket]} = await sql.query('select id from tickets where order_id=$1',[privateOrder]);
+    const ticketVenue = async (did)=>(await sql.query('select venue from outsyd_member_ticket_venues($1,$2,$3)',[did,[privateTicket.id],[]])).rows;
+    assert.deepEqual(await ticketVenue(free),[]);
+    assert.deepEqual(await ticketVenue(staff),[{venue:privateVenue}]);
+    await sql.query('update tickets set owner_did=$1 where id=$2',[free,privateTicket.id]);
+    assert.deepEqual(await ticketVenue(staff),[]);
+    assert.deepEqual(await ticketVenue(free),[{venue:privateVenue}]);
+    await setTicketVenue(premium,'test',undisclosedEvent.id,null);
+    assert.deepEqual(await ticketVenue(free),[]);
     const simulated = {status:'verified',nin_verified:true,profile_matched:true,face_matched:true,liveness_verified:true};
     const syntheticReference = randomUUID();
     const simulate = did=>sql.query('select outsyd_apply_identity_simulation($1,$2,$3) as status',[did,syntheticReference,simulated]);
@@ -446,6 +466,8 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
     await assert.rejects(sql.query('select * from pro_memberships'),/permission denied/);
     await assert.rejects(sql.query('select * from pro_disclosure_acknowledgements'),/permission denied/);
     await assert.rejects(sql.query('select * from promoter_registrations'),/permission denied/);
+    await assert.rejects(sql.query('select * from event_ticket_venues'),/permission denied/);
+    await assert.rejects(ticketVenue(free),/permission denied/);
     await assert.rejects(workspacePlan(free),/permission denied/);
     await assert.rejects(entitlement(premium),/permission denied/);
   } finally {
@@ -522,6 +544,18 @@ test('database enforces availability, stable order IDs, payment idempotency, min
     const id = randomUUID();
 
     await sql.exec('set role service_role');
+    const {rows:[preview]} = await sql.query(`insert into events
+      (slug,title,description,starts_at,venue,city,category,image_url,published,is_test,preview_only)
+      values ('sample-preview','Preview','A preview event',now()+interval '7 days','Venue','Lagos','Music','/media/hero.jpg',true,false,true)
+      returning id`);
+    const {rows:[previewTier]} = await sql.query(`insert into ticket_types (event_id,name,price_kobo,eth_wei,capacity)
+      values ($1,'Regular',12000,'100000000000000',10) returning id`,[preview.id]);
+    for (const method of ['card','bank_transfer','eth']) {
+      await assert.rejects(sql.query('select outsyd_reserve_event_checkout($1,$2,$3,$4,$5,8453,$6,1,null)',[
+        randomUUID(),previewTier.id,'did:privy:test',address,method,method==='eth' ? contract : null,
+      ]),/Tickets are unavailable for preview events/);
+    }
+    assert.equal((await sql.query('select count(*)::int as total from orders where ticket_type_id=$1',[previewTier.id])).rows[0].total,0);
     assert.ok((await sql.query('select published_at from events where id=$1',[event])).rows[0].published_at);
     await sql.query("insert into collectible_campaigns(event_id,promoter_did,title,quantity) values ($1,'did:privy:promoter','Outsyd Tee',1),($1,'did:privy:promoter','Outsyd Cap',1)",[event]);
     await assert.rejects(sql.query("select reserve_outsyd_order($1,$2,'did:privy:test',$3,'bank_transfer',11155111,null)",[randomUUID(),tier,address]),/at least ₦100/);

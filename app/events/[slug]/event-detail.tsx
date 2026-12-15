@@ -3,11 +3,11 @@
 import { useEffect,useState } from 'react';
 import Link from 'next/link';
 import { useRouter,useSearchParams } from 'next/navigation';
-import { ArrowLeft,CalendarDays } from 'lucide-react';
+import { ArrowLeft,CalendarDays,Share2 } from 'lucide-react';
 import { VenueIcon } from '../../venue-icon';
 import { ProBadge } from '../../pro-badge';
 import { Avatar } from '../../avatar';
-import { eventDate,eventHref,money,promoterProfileHref,type CheckoutAvailability,type Event } from '@/lib/catalog';
+import { eventDate,eventHref,eventLocationLabel,money,promoterProfileHref,type CheckoutAvailability,type Event } from '@/lib/catalog';
 import { useActivity } from '../../activity';
 import { hasPrivy } from '../../account';
 import { AuthEntry } from '../../auth-entry';
@@ -23,6 +23,8 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
 }) {
   const [selected,setSelected] = useState(initialTier);
   const [authQuantity,setAuthQuantity] = useState<number|null>(null);
+  const [shareStatus,setShareStatus] = useState('');
+  const [shareLink,setShareLink] = useState('');
   const {savedIds,toggleSaved} = useSavedEvents();
   const {refresh} = useActivity();
   const router = useRouter();
@@ -39,11 +41,29 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
     return ()=>cancelAnimationFrame(frame);
   },[event.ticket_types,initialTier]);
 
+  useEffect(()=>{
+    if (!shareStatus) return;
+    const timeout = window.setTimeout(()=>setShareStatus(''),3000);
+    return ()=>window.clearTimeout(timeout);
+  },[shareStatus]);
+
   function selectTier(id:string) {
     setSelected(id);
     const url = new URL(window.location.href);
     url.searchParams.set('tier',id);
     window.history.replaceState(null,'',url);
+  }
+
+  async function shareEvent() {
+    setShareStatus('');
+    setShareLink('');
+    const url = new URL(eventHref(event.slug),window.location.origin).href;
+    if (typeof navigator.share==='function') {
+      try {await navigator.share({title:event.title,url});return;}
+      catch (error) {if (error instanceof DOMException && error.name==='AbortError') return;}
+    }
+    try {await navigator.clipboard.writeText(url);setShareStatus('Event link copied.');}
+    catch {setShareLink(url);}
   }
 
   const bookmark = <SaveEvent event={event} saved={Boolean(savedIds?.includes(event.id))} toggle={toggleSaved}/>;
@@ -52,6 +72,16 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
     <header className="event-top wrap">
       <Link href={backHref} className="event-back" aria-label={backHref === '/' ? 'Back to Home' : 'Back to Discover'}><ArrowLeft size={21} aria-hidden="true"/></Link>
       <span>About Event</span>
+      <div className="event-share">
+        <button type="button" className="event-back" aria-label="Share event" title="Share event" onClick={()=>void shareEvent()}>
+          <Share2 size={19} aria-hidden="true"/>
+        </button>
+        {shareStatus && <span className="event-share-feedback" role="status">{shareStatus}</span>}
+        {shareLink && <div className="event-share-feedback">
+          <label className="field">Share event link<input readOnly value={shareLink} onFocus={event=>event.currentTarget.select()}/></label>
+          <button type="button" className="plain" onClick={()=>setShareLink('')}>Close</button>
+        </div>}
+      </div>
     </header>
     <div className="desktop-shell wrap">
       <DesktopRail current={backHref === '/' ? 'home' : 'discover'}/>
@@ -66,7 +96,7 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
               <h1>{event.title}</h1>
               {price && <span className="event-price">{price}</span>}
             </div>
-            <p className="event-subtitle">{event.category}{event.is_test || event.sandbox ? ' · Test event' : ''}</p>
+            <p className="event-subtitle">{event.category}{event.preview_only ? ' · Preview event' : event.is_test || event.sandbox ? ' · Test event' : ''}</p>
             {event.promoter && <div className="event-promoter-details">
               <Link className="plain event-promoter" href={promoterProfileHref(event.promoter.slug,eventPageHref)}>
                 <Avatar image={event.promoter.avatar} size={33}/>
@@ -77,7 +107,7 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
             <dl className="event-facts">
               <div><dt><CalendarDays size={17} aria-hidden="true"/> Date and time</dt>
                 <dd><time dateTime={event.starts_at}>{eventDate(event.starts_at,true)} WAT</time></dd></div>
-              <div><dt><VenueIcon/> Venue</dt><dd>{event.venue}, {event.city}</dd></div>
+              <div><dt><VenueIcon/> Venue</dt><dd>{eventLocationLabel(event.venue,event.city)}</dd></div>
             </dl>
             {event.description.trim() && <section className="event-description" aria-labelledby="event-description-heading">
               <div className="event-description-heading">
@@ -95,7 +125,7 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
                 initialQuantity={initialQuantity} requestSignIn={setAuthQuantity}
                 showTickets={(id)=>{refresh();router.push('/tickets?ticket='+encodeURIComponent(id));}}/>
               : <><TicketOptions event={event} tier={tier} selectTier={selectTier}/><p className="notice">Ticket sales are unavailable for this event.</p></>
-              : <p className="notice">Ticket sales are closed.</p>}
+              : <p className="notice">{event.preview_only ? 'Tickets are unavailable for this preview event.' : 'Ticket sales are closed.'}</p>}
           </section>
         </div>
       </main>

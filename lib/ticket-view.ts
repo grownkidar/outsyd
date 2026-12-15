@@ -15,6 +15,7 @@ export type TicketOrder = {
   received_transfer?: {id:string;message:string|null;confirmed_at:string};
   sent_transfer?: {ticket_id:string;confirmed_at:string;tx_hash:string|null};
   unseen_receipt?: string;
+  private_venue?: string;
   method: 'card' | 'bank_transfer' | 'eth' | 'test' | 'grant';
   status: 'pending' | 'paid' | 'payment_review';
   expires_at: string;

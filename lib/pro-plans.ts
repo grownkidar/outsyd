@@ -28,6 +28,7 @@ export const proPlans = [
       'Name, price and manage up to eight ticket tiers per event',
       'Set a separate limit per transaction and control whether tickets can be transferred',
       'Countdown to the start on event pages and purchased tickets',
+      'Share a private venue on purchased tickets for events with an undisclosed location',
       'Bulk ticket distribution for guests and teams',
       'Advanced sales and revenue analytics',
       'Submit eligible events for Featured Events',

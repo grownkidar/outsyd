@@ -106,7 +106,9 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
       <label className="field">Category<select value={category} onChange={e=>setCategory(e.target.value)}>
         {[...new Set([category,...categories])].map(name=><option key={name}>{name}</option>)}
       </select></label>
-      <label className="field">Venue<input name="venue" required minLength={2} maxLength={150} defaultValue={event?.venue}/></label>
+      <label className="field">Venue<input name="venue" required minLength={2} maxLength={150} defaultValue={event?.venue}/>
+        {premium && <span className="muted">Enter Undisclosed to share the venue through Event tools on purchased tickets.</span>}
+      </label>
       <label className="field">City<input name="city" required maxLength={100} defaultValue={event?.city}/></label>
       <label className="field">Starts (WAT)<input name="starts" type="datetime-local" required defaultValue={lagosInput(event?.starts_at)}/></label>
       <label className="field">Ends (WAT)<input name="ends" type="datetime-local" required defaultValue={lagosInput(event?.ends_at)}/></label>
