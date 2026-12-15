@@ -102,7 +102,7 @@ export function EventDetail({event,demo,salesOpen,availability,initialTier,initi
             {event.promoter && <div className="event-promoter-details">
               <Link className="plain event-promoter" href={promoterProfileHref(event.promoter.slug,eventPageHref)}>
                 <Avatar image={event.promoter.avatar} size={33}/>
-                <span>{event.promoter.name}</span><ProBadge state={event.promoter.badge} compact/>
+                <span>{event.promoter.name}</span><ProBadge state={event.promoter.badge} compact context="event"/>
               </Link>
             </div>}
             {event.countdown_enabled && <EventCountdown startsAt={event.starts_at} showLabel/>}
