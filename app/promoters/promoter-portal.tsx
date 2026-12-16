@@ -9,7 +9,7 @@ import { earlyAccessDisclosure,organizerTermsVersion,type Organizer } from '@/li
 import { proPlans,type ProBilling } from '@/lib/pro-plans';
 import { useAccount } from '../account';
 import { PageSkeleton } from '../page-skeleton';
-import { isVerifiedProBadge,ProBadge } from '../pro-badge';
+import { ProBadge } from '../pro-badge';
 import { OrganizerForm } from './organizer-form';
 import { PromoterEarnings } from './promoter-earnings';
 import { PromoterPlans } from './promoter-plans';
@@ -130,7 +130,7 @@ function AccountPromoterPortal({reference,showPlans,showProfile,showEarnings}:Po
     {registration?.available && (registration.state==='not_started' || registration.state==='additional_information_required') &&
       <OrganizerForm details={registration.details} busy={busy} submit={register}/>}
     <ProBadge state={billing?.badge} context="workspace"/>
-    {billing?.verification?.deadline && !isVerifiedProBadge(billing.badge) && <p className="notice">Verify your identity by {new Date(billing.verification.deadline).toLocaleDateString('en-NG',{timeZone:'Africa/Lagos'})}.</p>}
+    {billing?.verification?.deadline && !/^(verified|waived)_/.test(billing.badge ?? '') && <p className="notice">Verify your identity by {new Date(billing.verification.deadline).toLocaleDateString('en-NG',{timeZone:'Africa/Lagos'})}.</p>}
     {billing && submitted && reference && !paid && !error && <div className="pro-billing-message" role="status">
       <p>Payment confirmation is pending. Your paid plan activates when Paystack verifies it.</p>
       <button className="plain" onClick={refresh}>Check payment</button>

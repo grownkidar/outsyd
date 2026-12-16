@@ -44,7 +44,7 @@ export default async function PromoterProfilePage({params,searchParams}:{params:
           <div className="profile-photo">
             <Avatar image={profile.avatar} size={82}/>
             <h2 id="promoter-name" className="promoter-profile-name">
-              {profile.name}<ProBadge state={profile.badge} domain={profile.domain} compact/>
+              {profile.name}<ProBadge state={profile.badge} compact/>
             </h2>
           </div>
           <h3>Promoter information</h3>

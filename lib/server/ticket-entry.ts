@@ -2,15 +2,23 @@ import 'server-only';
 import { createHmac,timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { linkedWallet } from './auth';
-import { db,RequestError,required } from './db';
+import { db,RequestError,required,ticketWorkspaceJoin } from './db';
+import { paystackTestMode } from './mode';
 
 const payload = z.object({ticket:z.uuid(),wallet:z.string().regex(/^0x[0-9a-f]{40}$/),transfer:z.uuid().nullable(),exp:z.number().int().positive().max(8640000000000000)});
-const secret = () => process.env.TICKET_ENTRY_SECRET?.trim() || required('CRON_SECRET');
+function secret() {
+  const value = required('TICKET_ENTRY_SECRET');
+  if (value.length < 32 || value === process.env.CRON_SECRET?.trim()) {
+    throw new Error('Configure a distinct TICKET_ENTRY_SECRET of at least 32 characters.');
+  }
+  return value;
+}
 const signature = (value:string) => createHmac('sha256',secret()).update(value).digest();
 
 export async function newEntryCode(did:string,id:string) {
-  const {data,error} = await db().from('tickets').select('id,owner_did,owner_wallet,minted_at,promoter_checkins(checked_in_at),ticket_transfers(id,status,confirmed_at)')
-    .eq('id',id).maybeSingle();
+  const {data,error} = await db().from('tickets')
+    .select(`id,owner_did,owner_wallet,minted_at,promoter_checkins(checked_in_at),ticket_transfers(id,status,confirmed_at),${ticketWorkspaceJoin}`)
+    .eq('id',id).eq('orders.ticket_types.events.is_test',paystackTestMode()).maybeSingle();
   if (error) throw error;
   if (!data?.minted_at || (data.owner_did && data.owner_did!==did)) throw new RequestError('This ticket is unavailable.',404);
   if (!data.owner_did) await linkedWallet(did,data.owner_wallet);

@@ -360,20 +360,32 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .ticket-detail-photo{display:block;aspect-ratio:2.1;width:100%;object-fit:cover;border-radius:13px 13px 0 0}
 .ticket-stub-paper{position:relative;padding:21px 17px;color:#141414;background:#fff;border-radius:0 0 13px 13px}
 .ticket-stub-paper h2{font-size:clamp(1.65rem,5vw,2.2rem);margin:9px 0 14px}
-.ticket-stub-paper dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:0;padding:14px 0 3px;border-top:1px dashed #b3b3b3}
+.ticket-stub-paper dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:0;padding:12px;border:1px solid #b3b3b3}
 .ticket-stub-paper dt{font-size:.77rem;color:#555}
 .ticket-stub-paper dd{margin:0;font-size:.84rem;font-weight:650;overflow-wrap:anywhere}
-.ticket-stub-paper dl>div:last-child{grid-column:1/-1}
-.ticket-stub-paper .ticket-reference{font-variant-numeric:tabular-nums}
+.ticket-reference-field{grid-column:1/-1;min-width:0}
+.ticket-reference{display:flex;align-items:center;gap:2px;font-variant-numeric:tabular-nums}
+.ticket-reference>span{min-width:0}
+.ticket-reference-copy{display:inline-grid;place-items:center;flex:none;width:40px;height:36px;padding:0;border:0;border-radius:8px;background:transparent;color:#3d6b15;cursor:pointer}
+.ticket-reference-copy:is(:hover,:focus-visible){background:#eaf4df}
+.ticket-copy-feedback{margin:0;font-size:.76rem;font-weight:400;color:#315711}
+.ticket-copy-feedback:not(:empty){display:inline-block;padding:5px 9px;border-radius:8px;background:#edf6e3}
 .ticket-code{display:grid;justify-items:center;gap:6px;border-top:1px dashed #b3b3b3;margin-top:13px;padding-top:8px}
 .ticket-code img{max-width:100%;height:auto}
-.ticket-code p{font-size:.77rem;color:#555}
-.ticket-owner{display:flex;align-items:center;gap:11px;padding:11px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.ticket-code>p{font-size:.77rem;color:#555}
+.ticket-entry-copy{display:grid;justify-items:center}
+.ticket-entry-copy .ticket-copy-feedback:not(:empty){margin-top:5px}
+.ticket-owner{display:flex;flex-wrap:wrap;align-items:center;gap:8px 11px;padding:11px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.ticket-owner>svg,.ticket-owner-status>svg{flex:none}
 .ticket-owner>div{flex:1;min-width:0;display:grid}
 .ticket-owner span{font-size:.78rem;color:var(--muted)}
 .ticket-owner strong{font-size:.88rem;overflow-wrap:anywhere}
-.ticket-owner svg:last-child:not(:first-child){color:var(--accent)}
+.ticket-owner-status{display:flex;align-items:center;gap:6px;margin:0 0 0 auto;max-width:100%;color:var(--muted);font-size:.82rem}
+.ticket-owner-status>svg{color:var(--accent)}
 .ticket-actions{display:flex;flex-wrap:wrap;gap:8px}
+.ticket-detail-actions{align-items:center}
+.ticket-detail-event{justify-self:start;margin-block-start:12px;line-height:24px}
+.ticket-detail-event + .ticket-detail-actions{margin-block-start:32px}
 .ticket-explorer{color:var(--accent)}
 
 @media(max-width:900px){
@@ -389,6 +401,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
   .ticket-list-meta .ticket-tier{max-width:90px;font-size:.65rem;padding:3px 6px}
   .ticket-list-info>span,.ticket-list-meta>span{font-size:.69rem}
   .ticket-stub-paper{padding:16px 13px}
+  .ticket-reference-copy{width:44px;height:44px}
+  .ticket-owner-status{flex-basis:100%;margin-inline-start:33px}
 }
 .mobile-home-sections{display:none}
 .notification-anchor{position:relative}
@@ -436,6 +450,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .settings-row input[type="checkbox"]:checked{background:#488900;border-color:#488900}
 .settings-row input[type="checkbox"]:checked::before{transform:translateX(17px)}
 .settings-hint{margin:4px 0 10px;font-size:.85rem}
+.notification-manage{width:100%;text-align:start}
+.notification-device-list{list-style:none;margin:0;padding:0}
+.notification-device-list li{padding-block:10px}
+.notification-device-list li:first-of-type{margin-top:0}
+.notification-device-list small{display:block;margin-top:3px}
+.notification-device-list button{flex:none}
 @media(prefers-reduced-motion:reduce){.settings-row input[type="checkbox"]::before{transition:none}}
 .danger-action,.danger-action:hover{color:#ff6b73}
 :root[data-theme="light"] .danger-action{color:#b51e30}

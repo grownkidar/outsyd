@@ -17,7 +17,7 @@ const actions = z.discriminatedUnion('action',[
   z.object({action:z.literal('deactivate')}),
   z.object({action:z.literal('reactivate')}),
   z.object({action:z.literal('respond'),id:z.uuid(),status:z.enum(['accepted','rejected'])}),
-  z.object({action:z.literal('view-ticket'),id:z.uuid()}),
+  z.object({action:z.literal('view-ticket'),id:z.uuid(),ticketId:z.uuid().optional()}),
 ]);
 const homeCity = (request:Request)=>new URL(request.url).searchParams.get('city')?.trim().slice(0,100) ?? '';
 
@@ -46,7 +46,7 @@ export function PATCH(request: Request) {
       if (result !== input.data.status) throw new RequestError('This offer already has a response.',409);
     } else if (input.data.action === 'view-ticket') {
       await requireActiveMember(did);
-      await markTicketViewed(did,input.data.id);
+      await markTicketViewed(did,input.data.id,input.data.ticketId);
     } else {
       const settings = input.data.action === 'preferences'
         ? await saveMemberPreferences(did,input.data.value) : await changeMemberSettings(did,input.data);

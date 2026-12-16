@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { BaseError, ContractFunctionRevertedError, createWalletClient, encodeFunctionData, http, isAddress, keccak256, parseAbi, zeroAddress, type Address, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { linkedWallet,linkedWalletAddresses } from './auth';
-import { db,RequestError,required } from './db';
+import { db,RequestError,required,ticketWorkspaceJoin } from './db';
 import { hasHostedDatabase,paystackTestMode } from './mode';
 import { chainClient,confirmations,configuredAddress,configuredChain } from './payments';
 import { requireTicketRpcUrl,ticketRpcUrl } from './ticket-rpc';
@@ -24,7 +24,8 @@ export async function queueTransfer(did:string,ticketId:string,recipient:{kind:'
     throw new RequestError('The ticket transfer issuer is unavailable.',503);
   }
   const database = db();
-  const {data,error} = await database.from('tickets').select(ticketFields).eq('id',ticketId).maybeSingle();
+  const {data,error} = await database.from('tickets').select(`${ticketFields},${ticketWorkspaceJoin}`)
+    .eq('id',ticketId).eq('orders.ticket_types.events.is_test',paystackTestMode()).maybeSingle();
   if (error) throw error;
   const ticket = data as Ticket|null;
   if (!ticket?.minted_at || (ticket.owner_did && ticket.owner_did !== did)) {

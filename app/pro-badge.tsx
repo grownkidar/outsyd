@@ -1,19 +1,13 @@
 import { BadgeCheck } from 'lucide-react';
 import type { ProBadgeState } from '@/lib/organizer';
 
-export function isVerifiedProBadge(state?:ProBadgeState|null) {
-  return state?.startsWith('verified_') ?? false;
-}
-
-export function ProBadge({state,compact=false,context='profile',domain='live'}:{
+export function ProBadge({state,compact=false,context='profile'}:{
   state?:ProBadgeState|null;compact?:boolean;context?:'profile'|'event'|'workspace'|'administration';
-  domain?:'live'|'test';
 }) {
   if (!state) return null;
-  const verified = isVerifiedProBadge(state);
+  const verified = state.startsWith('verified_');
   const waived = state.startsWith('waived_');
   const earlyAccess = state.startsWith('early_access_');
-  if (context==='profile' && !verified && !waived && !(domain==='test' && earlyAccess)) return null;
   if (context==='workspace' && !earlyAccess) return null;
 
   const premium = state.endsWith('_premium');

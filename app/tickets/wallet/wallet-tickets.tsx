@@ -53,7 +53,8 @@ function WalletPanel() {
       {result.wallet && chain && <a className="plain" href={chain.blockExplorers.default.url+'/address/'+result.wallet} target="_blank" rel="noreferrer">
         View wallet on BaseScan
       </a>}
-      {result.wallet && !result.tickets.length && <p>No Outsyd tickets found in this wallet on {chain?.name}.</p>}
+      {result.wallet && !result.tickets.length && <p>{(result.cursor || selection.cursor)
+        ? 'No tickets for this workspace on this page.' : `No Outsyd tickets found in this workspace on ${chain?.name}.`}</p>}
       {result.tickets.length>0 && <ul className="ticket-list">{result.tickets.map(ticket=>{
         const explorer = ticketExplorer(result.chainId,result.contract,ticket.tokenId);
         return <li key={ticket.tokenId} className="profile-panel stack">

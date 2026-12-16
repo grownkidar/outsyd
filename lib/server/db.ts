@@ -130,24 +130,31 @@ export async function publicPromoter(slug:string) {
     badge:badge.data,category:registration.data?.category,website:registration.data?.website,social:registration.data?.social,events};
 }
 
-export async function getOrder(id: string, did?: string): Promise<Order | null> {
-  let query = db().from('orders').select('*').eq('id', id);
+export const ticketWorkspaceJoin = 'orders!inner(ticket_types!inner(events!inner(id)))';
+
+export async function getOrder(id: string, did?: string, testWorkspace?:boolean): Promise<Order | null> {
+  const fields = testWorkspace===undefined ? '*' : '*,ticket_types!inner(events!inner(id))';
+  let query = db().from('orders').select(fields).eq('id', id);
   if (did) query = query.eq('privy_did', did);
+  if (testWorkspace!==undefined) query = query.eq('ticket_types.events.is_test',testWorkspace);
   const { data, error } = await query.maybeSingle();
   if (error) throw error;
   return data as Order | null;
 }
 
 export class RequestError extends Error {
-  constructor(message: string, public status: number) { super(message); }
+  constructor(message: string, public status: number, public retryAfter?: number) { super(message); }
 }
 
 export async function answer(work: () => Promise<unknown>) {
-  const headers = { 'Cache-Control': 'private, no-store' };
+  const headers = new Headers({ 'Cache-Control': 'private, no-store' });
   try {
     return Response.json(await work(), { headers });
   } catch (error) {
-    if (error instanceof RequestError) return Response.json({ error: error.message }, { status: error.status, headers });
+    if (error instanceof RequestError) {
+      if (error.retryAfter !== undefined) headers.set('Retry-After', String(error.retryAfter));
+      return Response.json({ error: error.message }, { status: error.status, headers });
+    }
     const message = error instanceof Error ? error.message : 'Database or upstream request failed';
     console.error('Outsyd request failed', message.replace(/https?:\/\/[^\s)]+/gi,'[upstream URL]'));
     return Response.json({ error: 'The request could not be completed. Try again shortly.' }, { status: 503, headers });

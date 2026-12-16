@@ -78,6 +78,11 @@ test('ticket finance snapshots and ledger preserve checkout, reconcile adjustmen
     assert.equal((await position(id)).financial_status,'awaiting_payment');
     await assert.rejects(sql.query('update ticket_finance_orders set commission_kobo=0 where order_id=$1',[id]),/permission denied/);
 
+    await sql.query(`insert into workspace_maintenance (domain,active,updated_by) values ('test',true,$1)`,[promoter]);
+    await assert.rejects(reserveLegacy(randomUUID()),/New ticket purchases are paused/);
+    await assert.rejects(reserve(randomUUID()),/New ticket purchases are paused/);
+    assert.equal((await reserve(id,{quantity:4,promo:'SAVE20'})).rows[0].id,id);
+
     await assert.rejects(confirm(id,order.price_kobo-1,1000),/snapshot/);
     await assert.rejects(confirm(id,order.price_kobo,1000,{domain:'live'}),/snapshot/);
     assert.equal((await confirm(id,order.price_kobo,null)).rows[0].status,'paid');
@@ -87,6 +92,7 @@ test('ticket finance snapshots and ledger preserve checkout, reconcile adjustmen
     assert.equal((await entries(id,'processing_fee')).length,1);
     await assert.rejects(confirm(id,order.price_kobo,14001),/fee differs/);
     assert.equal((await sql.query('select count(*)::int as total from tickets where order_id=$1',[id])).rows[0].total,4);
+    await sql.exec("update workspace_maintenance set active=false where domain='test'");
     assert.deepEqual(await position(id),{
       financial_status:'awaiting_settlement',available_kobo:0,gross_sales_kobo:400003,
       refunded_kobo:0,commission_kobo:8000,processing_fee_kobo:14000,review_kobo:0,
@@ -182,7 +188,7 @@ test('ticket finance snapshots and ledger preserve checkout, reconcile adjustmen
       promoter,{name:'Finance promoter',description:'Tickets for finance tests.'},
     ]);
     assert.equal((await report(promoter,'live')).count,0);
-    await sql.query('insert into member_settings(privy_did,deactivated_at) values ($1,now())',[otherPromoter]);
+    await sql.query("select outsyd_change_member_state($1,true,'deactivate')",[otherPromoter]);
     assert.equal(await report(otherPromoter),null);
 
     for (const role of ['anon','authenticated']) {

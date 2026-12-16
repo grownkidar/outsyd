@@ -8,7 +8,7 @@ import {
 } from 'viem';
 import { foundry } from 'viem/chains';
 import { testCapacity, testEvent } from '@/lib/test-event';
-import type { TicketOrder } from '@/lib/ticket-view';
+import type { TicketHistoryCursor,TicketOrder } from '@/lib/ticket-view';
 import { localDb, localDirectory } from './local-db';
 import { RequestError } from './db';
 import { ticketMetadata } from './ticket-metadata';
@@ -41,14 +41,25 @@ async function chainSetup() {
   }
 }
 
-export function localOrders(did: string): TicketOrder[] {
-  const rows = localDb().prepare('select * from test_tickets where privy_did=? order by created_at desc limit 50').all(did);
-  return (rows as unknown as LocalTicket[]).map((item) => ({
+export function localOrderRows(did:string, limit:number, ids?:string[], after?:TicketHistoryCursor) {
+  const rows = localDb().prepare(`select * from test_tickets where privy_did=?
+    and (? is null or id in (select value from json_each(?)))
+    and (? is null or (created_at,id)<(?,?)) order by created_at desc,id desc limit ?`)
+    .all(did,ids ? 1 : null,JSON.stringify(ids ?? []),after?.at ?? null,after?.at ?? null,after?.id ?? null,limit);
+  return (rows as unknown as LocalTicket[]).map((item) => ({at:item.created_at,order:localTicketOrder(item)}));
+}
+
+export function localOrders(did:string, ids?:string[]): TicketOrder[] {
+  return localOrderRows(did,50,ids).map(({order})=>order);
+}
+
+function localTicketOrder(item:LocalTicket): TicketOrder {
+  return {
     id:item.id, method:'test', status:'paid', expires_at:testEvent.starts_at, paid_at:null, checkout_url:null,
     wallet_address:item.wallet_address,
     ticket_types: {name:testEvent.ticket_types.find((tier) => tier.id === item.tier_id)?.name ?? 'Regular', events:testEvent},
     tickets:{chain_id:foundry.id,contract_address:item.contract_address,token_id:item.token_id,mint_hash:item.mint_hash,minted_at:item.minted_at},
-  }));
+  };
 }
 
 async function mint(row: LocalTicket, minter: Address, tier: string) {

@@ -3,10 +3,10 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, QrCode, Ticket, Wallet } from 'lucide-react';
+import { ArrowUpRight, Check, Copy, QrCode, Ticket, Wallet } from 'lucide-react';
 import { eventDate,eventHref,ticketLocationLabel } from '@/lib/catalog';
 import { ticketChain,ticketExplorer } from '@/lib/ticket-chains';
-import { ticketCountdownStart, ticketMatches, ticketStatus, type TicketOrder, type TicketTab } from '@/lib/ticket-view';
+import { ticketCountdownStart, ticketMatches, ticketStatus, type TicketHistoryPage, type TicketOrder, type TicketTab } from '@/lib/ticket-view';
 import { useAccount } from '../account';
 import { useActivity } from '../activity';
 import { EventCountdown } from '../event-countdown';
@@ -35,6 +35,7 @@ function ticketHref(tab:TicketTab, id?:string, transfer = false) {
 type Props = {tab:TicketTab;selectedTicket?:string;reference?:string;transfer:boolean;available:boolean;live:boolean};
 
 export function TicketsPage(props: Props) {
+  const {accountId} = useAccount();
   const {tab,selectedTicket,reference,transfer} = props;
   const returnQuery = new URLSearchParams();
   if (tab !== 'tickets') returnQuery.set('tab',tab);
@@ -44,7 +45,7 @@ export function TicketsPage(props: Props) {
   return <WorkspacePage page="tickets" title={transfer ? 'Transfer Ticket' : 'My Ticket'} backHref={selectedTicket ? ticketHref(tab,transfer ? selectedTicket : undefined) : '/'}
     backLabel={selectedTicket ? 'My tickets' : 'Home'} variant={transfer ? 'transfer' : undefined}>
     <PageAccess page="tickets" returnQuery={returnQuery.toString()}>
-      <TicketCollection {...props}/>
+      <TicketCollection key={accountId} {...props}/>
     </PageAccess>
   </WorkspacePage>;
 }
@@ -54,12 +55,15 @@ function TicketCollection({tab,selectedTicket,reference,transfer,available,live}
   const {api} = useAccount();
   const {pending,unseenTickets,refresh} = useActivity();
   const [orders,setOrders] = useState<TicketOrder[] | null>(null);
+  const [loadedUrl,setLoadedUrl] = useState('');
   const [error,setError] = useState('');
   const [notice,setNotice] = useState('');
   const [checking,setChecking] = useState(false);
   const verifiedReference = useRef('');
   const [reload,setReload] = useState(0);
   const [now,setNow] = useState(Date.now);
+  const showTicketList = tab !== 'collectibles' && !selectedTicket && !reference;
+  const ordersUrl = selectedTicket ? '/api/orders?view=ticket&ticket='+encodeURIComponent(selectedTicket) : '/api/orders';
   const upcoming = orders?.some((item)=>item.tickets?.minted_at && item.ticket_types?.events &&
     closeToEvent(item.ticket_types.events.starts_at,now));
 
@@ -70,7 +74,7 @@ function TicketCollection({tab,selectedTicket,reference,transfer,available,live}
   },[tab,upcoming]);
 
   useEffect(() => {
-    if (!available || (tab === 'collectibles' && !reference && !selectedTicket)) return;
+    if (!available || showTicketList || (tab === 'collectibles' && !reference && !selectedTicket)) return;
     const controller = new AbortController();
     let inFlight = false;
     async function load() {
@@ -89,8 +93,8 @@ function TicketCollection({tab,selectedTicket,reference,transfer,available,live}
             if (!controller.signal.aborted) setNotice('Payment confirmation is still pending. Check again shortly.');
           }
         }
-        const items = await api<TicketOrder[]>('/api/orders',{signal:controller.signal});
-        if (!controller.signal.aborted) { setOrders(items); setError(''); }
+        const items = await api<TicketOrder[]>(ordersUrl,{signal:controller.signal});
+        if (!controller.signal.aborted) { setOrders(items); setLoadedUrl(ordersUrl); setError(''); }
       } catch (error) {
         if (!controller.signal.aborted) setError(error instanceof Error ? error.message : 'Could not load your tickets.');
       } finally { inFlight = false; }
@@ -98,7 +102,7 @@ function TicketCollection({tab,selectedTicket,reference,transfer,available,live}
     void load();
     const timer = window.setInterval(load,12000);
     return () => { controller.abort(); window.clearInterval(timer); };
-  },[api,available,live,reference,refresh,reload,router,selectedTicket,tab]);
+  },[api,available,live,ordersUrl,reference,refresh,reload,router,selectedTicket,showTicketList,tab]);
 
   function verify(id: string, hash?: string, signal?: AbortSignal) {
     return api<{status:string}>('/api/orders',{
@@ -116,7 +120,8 @@ function TicketCollection({tab,selectedTicket,reference,transfer,available,live}
       const hash = order.method === 'eth' ? localStorage.getItem('outsyd-hash:' + order.id) : null;
       const result = await verify(order.id,hash ?? undefined);
       if (result.status !== 'pending') clearCheckout(order.id);
-      setOrders(await api<TicketOrder[]>('/api/orders'));
+      setOrders(await api<TicketOrder[]>(ordersUrl));
+      setLoadedUrl(ordersUrl);
       refresh();
       setNotice(result.status === 'pending' ? 'Payment is awaiting confirmation.'
         : result.status === 'paid' ? 'Payment confirmed.' : 'Payment is under review.');
@@ -126,8 +131,9 @@ function TicketCollection({tab,selectedTicket,reference,transfer,available,live}
   }
 
   const showCollectibles = tab === 'collectibles' && !selectedTicket;
-  const rows = orders?.filter((item) => ticketMatches(item,tab)) ?? [];
-  const active = selectedTicket && orders?.find((item) => item.id === selectedTicket);
+  const loadingOrders = orders===null || loadedUrl!==ordersUrl;
+  const rows = loadingOrders ? [] : orders.filter((item) => ticketMatches(item,tab));
+  const active = !loadingOrders && selectedTicket && orders.find((item) => item.id === selectedTicket);
 
   return <>
     {!selectedTicket && <nav className="ticket-segments" aria-label="Ticket views">
@@ -140,14 +146,17 @@ function TicketCollection({tab,selectedTicket,reference,transfer,available,live}
       })}
     </nav>}
     {showCollectibles ? <Collectibles/> : !available ? <p className="notice">Ticket issuance is unavailable in this preview.</p> : <>
+    {notice && <p className="notice" role="status">{notice}</p>}
+    {tab!=='collectibles' && <TicketEntries key={`${tab}:${reload}`} tab={tab} now={now} visible={showTicketList}/>}
+    {!showTicketList && <>
     {error && <div className="notice stack"><p role="alert">{error}</p>
       <button type="button" className="button secondary" onClick={() => setReload((count) => count + 1)}>Try again</button></div>}
-    {notice && <p className="notice" role="status">{notice}</p>}
-    {!orders && !error && <PageSkeleton variant={selectedTicket ? 'ticket-detail' : 'tickets'}/>}
-    {orders && selectedTicket && (active
+    {loadingOrders && !error && <PageSkeleton variant={selectedTicket ? 'ticket-detail' : 'tickets'}/>}
+    {!loadingOrders && selectedTicket && (active
       ? transfer && transferOpen(active,now) ? <TransferTicket key={active.id} order={active} onSubmitted={()=>{
           setNotice('Transfer submitted. It will complete after blockchain confirmation.');
           refresh();
+          setReload(count=>count+1);
           router.replace(ticketHref(tab),{scroll:false});
         }}/>
         : transfer ? <div className="notice stack">
@@ -156,15 +165,74 @@ function TicketCollection({tab,selectedTicket,reference,transfer,available,live}
         </div> : <TicketDetail key={active.id} order={active} checking={checking} refreshPayment={() => refreshPayment(active)} tab={tab} now={now}/>
       : <div className="notice stack"><p>We couldn’t find that ticket in your account.</p>
           <Link className="plain" href={ticketHref(tab)}>Back to my tickets</Link></div>)}
-    {orders && !selectedTicket && (rows.length
+    {!loadingOrders && !selectedTicket && (rows.length
       ? <ul className="ticket-list">
         {rows.map((item) => <li key={item.id}><TicketCard order={item} tab={tab} now={now}/></li>)}
       </ul>
       : <div className="ticket-empty">
           <Ticket size={28} aria-hidden="true"/><p>{emptyMessages[tab === 'history' ? 'history' : 'tickets']}</p>
           <Link className="button secondary" href="/?tab=discover">Explore events</Link>
-        </div>)}</>}
+        </div>)}
+    </>}</>}
   </>;
+}
+
+function TicketEntries({tab,now,visible}:{tab:'tickets'|'history';now:number;visible:boolean}) {
+  const {api} = useAccount();
+  const [page,setPage] = useState<TicketHistoryPage | null>(null);
+  const [request,setRequest] = useState<{cursor?:string}>({});
+  const [completed,setCompleted] = useState<typeof request>();
+  const [error,setError] = useState('');
+  const loading = request!==completed;
+
+  useEffect(()=>{
+    if (!visible || !loading) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({view:tab==='history' ? 'history' : 'active'});
+    if (request.cursor) params.set('before',request.cursor);
+    api<TicketHistoryPage>('/api/orders?'+params,{signal:controller.signal}).then((next)=>{
+      if (controller.signal.aborted) return;
+      setPage((current)=>{
+        if (!current || !request.cursor) return next;
+        const known = new Set(current.orders.map(order=>order.id));
+        return {orders:[...current.orders,...next.orders.filter(order=>!known.has(order.id))],nextCursor:next.nextCursor};
+      });
+    }).catch((cause)=>{
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Could not load your tickets.');
+    }).finally(()=>{
+      if (!controller.signal.aborted) setCompleted(request);
+    });
+    return ()=>controller.abort();
+  },[api,loading,request,tab,visible]);
+
+  useEffect(()=>{
+    if (tab!=='tickets' || !visible || loading || error || request.cursor) return;
+    const timer = window.setTimeout(()=>setRequest({}),12000);
+    return ()=>window.clearTimeout(timer);
+  },[tab,visible,loading,error,request]);
+
+  function load(cursor?:string) {
+    setError('');
+    setRequest({cursor});
+  }
+
+  if (!visible) return null;
+  if (!page && loading) return <PageSkeleton variant="tickets"/>;
+  const rows = page?.orders.filter(order=>ticketMatches(order,tab,now)) ?? [];
+  return <section className="stack" aria-label={tab==='history' ? 'Ticket history' : 'Upcoming tickets'} aria-busy={loading}>
+    {rows.length ? <ul className="ticket-list">
+      {rows.map(order=><li key={order.id}><TicketCard order={order} tab={tab} now={now}/></li>)}
+    </ul> : page && !page.nextCursor && <div className="ticket-empty">
+      <Ticket size={28} aria-hidden="true"/><p>{emptyMessages[tab]}</p>
+      <Link className="button secondary" href="/?tab=discover">Explore events</Link>
+    </div>}
+    {error && <p className="notice" role="alert">{error}</p>}
+    {(error || page?.nextCursor) && <div className="actions">
+      <button type="button" className="button secondary" disabled={loading} onClick={()=>load(error ? request.cursor : page?.nextCursor ?? undefined)}>
+        {loading ? 'Loading tickets…' : error ? 'Try again' : tab==='history' ? 'Load older tickets' : 'Load more tickets'}
+      </button>
+    </div>}
+  </section>;
 }
 
 function clearCheckout(id:string) {
@@ -218,6 +286,7 @@ function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrde
   const nft = order.tickets;
   const explorer = nft && ticketExplorer(nft.chain_id,nft.contract_address,nft.token_id);
   const sent = order.sent_transfer;
+  const reference = 'outsyd-'+(sent?.ticket_id ?? order.id);
   const activated = order.activated_at;
   const owned = Boolean(nft?.minted_at && !order.transfer_pending && !sent);
   const canEnter = owned && !activated;
@@ -227,13 +296,12 @@ function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrde
   const [entry,setEntry] = useState<{code:string;expiresAt:number}|null>(null);
   const [qrBusy,setQrBusy] = useState(false);
   const [qrError,setQrError] = useState('');
-  const [copyStatus,setCopyStatus] = useState('');
 
   useEffect(()=>{
     const id = order.unseen_receipt;
     if (!id || viewedReceipt.current===id) return;
     viewedReceipt.current=id;
-    void update({action:'view-ticket',id}).catch(()=>{
+    void update({action:'view-ticket',id,ticketId:order.id}).catch(()=>{
       if (viewedReceipt.current===id) viewedReceipt.current=undefined;
     });
   },[order,update]);
@@ -258,15 +326,6 @@ function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrde
     } finally { setQrBusy(false); }
   }
 
-  async function copyReference() {
-    try {
-      await navigator.clipboard.writeText('outsyd-'+order.id);
-      setCopyStatus('Order reference copied.');
-    } catch {
-      setCopyStatus('You can select and copy the order reference above.');
-    }
-  }
-
   return <div className="ticket-detail">
     {!code && countdownStart && <EventCountdown startsAt={countdownStart} showLabel/>}
     <article className="ticket-stub">
@@ -279,37 +338,36 @@ function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrde
             <div><dt>Date and time</dt><dd>{eventDate(event.starts_at,true)} WAT</dd></div>
             <div><dt>Venue</dt><dd>{ticketLocationLabel(order)}</dd></div>
           </>}
-          <div><dt>Ticket reference</dt><dd className="ticket-reference">outsyd-{sent?.ticket_id ?? order.id}</dd></div>
+          <div className="ticket-reference-field">
+            <dt>Ticket reference</dt>
+            <dd><TicketCopy kind="reference" value={reference}/></dd>
+          </div>
           {sent && <div><dt>Transferred on</dt><dd>{eventDate(sent.confirmed_at,true)} WAT</dd></div>}
           {activated && <div><dt>Activated on</dt><dd>{eventDate(activated,true)} WAT</dd></div>}
         </dl>
         {code && canEnter && <div className="ticket-code"><img src={code} width="196" height="196" alt="QR code for this ticket"/>
           <p>{entry ? 'Entry code expires in two minutes' : 'Ticket code'}</p>
-          {entry && <button className="plain" type="button" onClick={()=>void navigator.clipboard.writeText(entry.code)
-            .then(()=>setCopyStatus('Entry code copied.')).catch(()=>setCopyStatus('Could not copy the entry code.'))}>Copy entry code</button>}
+          {entry && <TicketCopy key={entry.expiresAt} kind="entry" value={entry.code}/>}
         </div>}
       </div>
     </article>
     <div className="ticket-owner">
       <Wallet size={22} aria-hidden="true"/>
       <div><span>{sent ? 'Transferred to' : owned ? 'Owned by' : 'Ticket wallet'}</span><strong>{order.wallet_address}</strong></div>
-      {owned && <Check size={21} aria-hidden="true"/>}
+      <p className="ticket-owner-status">{canEnter
+        ? nft?.chain_id === 31337 ? 'Verified on the local Ethereum test chain' : 'Blockchain verified'
+        : ticketStatus(order)}{owned && <Check size={19} aria-hidden="true"/>}</p>
     </div>
-    <p className={owned ? 'ticket-owned' : 'muted'}>{canEnter
-      ? nft?.chain_id === 31337 ? 'Verified on the local Ethereum test chain' : 'Blockchain verified'
-      : ticketStatus(order)}</p>
-    {event?.slug && <Link className="plain ticket-explorer" href={eventHref(event.slug,undefined,1,ticketHref(tab,order.id))}>View event</Link>}
-    {canEnter && <div className="ticket-actions">
+    {event?.slug && <Link className="plain ticket-explorer ticket-detail-event" href={eventHref(event.slug,undefined,1,ticketHref(tab,order.id))}>View event</Link>}
+    {canEnter && <div className="ticket-actions ticket-detail-actions">
       {transferOpen(order,now) && <Link className="button secondary" href={ticketHref(tab,order.id,true)}>Transfer ticket</Link>}
       <button className="button primary" type="button" onClick={toggleCode} disabled={qrBusy}>
         <QrCode size={18} aria-hidden="true"/>{qrBusy ? 'Opening…' : code ? 'Hide QR code' : 'Show QR code'}
       </button>
     </div>}
-    {owned && <button className="plain ticket-explorer" type="button" onClick={copyReference}>Copy ticket reference</button>}
     {order.received_transfer?.message && <p className="notice">{order.received_transfer.message}</p>}
     {sent?.tx_hash && explorerBase && <a className="plain ticket-explorer" href={`${explorerBase}/tx/${sent.tx_hash}`}
       target="_blank" rel="noreferrer">View transfer transaction <ArrowUpRight size={16} aria-hidden="true"/></a>}
-    {copyStatus && <p role="status" className="muted">{copyStatus}</p>}
     {qrError && <p role="alert" className="danger">{qrError}</p>}
     {nft?.minted_at && (nft.chain_id === 31337
       ? <details className="test-ticket-details"><summary>View test NFT</summary><p>Chain ID {nft.chain_id}</p>
@@ -320,5 +378,33 @@ function TicketDetail({order,checking,refreshPayment,tab,now}: {order:TicketOrde
       {order.checkout_url && !expired && <a className="button primary" href={order.checkout_url}>Resume checkout <ArrowUpRight size={16} aria-hidden="true"/></a>}
       <button className="button secondary" type="button" disabled={checking} onClick={refreshPayment}>{checking ? 'Checking…' : 'Check payment'}</button>
     </div>}
+  </div>;
+}
+
+function TicketCopy({kind,value}:{kind:'reference'|'entry';value:string}) {
+  const [status,setStatus] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const reference = kind==='reference';
+  useEffect(()=>()=>clearTimeout(timer.current),[]);
+
+  async function copy() {
+    let message = reference ? 'Ticket reference copied' : 'Entry code copied';
+    try {
+      await navigator.clipboard.writeText(value);
+    } catch {
+      message = reference ? 'Select the ticket reference to copy it.' : 'Could not copy the entry code.';
+    }
+    setStatus(message);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(()=>setStatus(''),5000);
+  }
+
+  return <div className={reference ? undefined : 'ticket-entry-copy'}>
+    {reference ? <div className="ticket-reference"><span>{value}</span>
+      <button type="button" aria-label="Copy ticket reference" className="ticket-reference-copy" onClick={copy}>
+        <Copy size={16} aria-hidden="true"/>
+      </button>
+    </div> : <button className="plain" type="button" onClick={copy}>Copy entry code</button>}
+    <p className="ticket-copy-feedback" role="status">{status}</p>
   </div>;
 }

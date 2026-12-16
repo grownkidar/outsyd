@@ -7,6 +7,7 @@ import { manageProBilling,proDomain,proStatus,saveProDisclosure,startProCheckout
 import { submitOrganizer } from '@/lib/server/promoter-registration';
 import { earlyAccessDisclosure,organizerSchema,organizerTermsVersion } from '@/lib/organizer';
 import { proReferencePrefix } from '@/lib/pro-plans';
+import { limitRequest } from '@/lib/server/request-limits';
 
 const actions = z.discriminatedUnion('action',[
   z.object({action:z.literal('checkout'),plan:z.enum(['basic','premium']),cycle:z.enum(['monthly','annually']),disclosure:z.literal(earlyAccessDisclosure)}),
@@ -33,6 +34,7 @@ export function POST(request:Request) {
     const parsed = actions.safeParse(await readJson(request));
     if (!parsed.success) throw new RequestError('Choose a valid subscription action.',400);
     const input = parsed.data;
+    await limitRequest(did,input.action==='verify' ? 'payment-verify' : 'subscription');
     if (input.action==='checkout') return startProCheckout(did,input.plan,input.cycle);
     if (input.action==='manage') return manageProBilling(did);
     if (input.action==='disclosure') return saveProDisclosure(did,input.accepted,input.restore);

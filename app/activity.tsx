@@ -6,7 +6,7 @@ import { useAccount } from './account';
 import { useMemberPreferences } from './member-preferences';
 import { useNotificationSound } from './notification-sound';
 
-type Update = {action:'read'|'deactivate'|'reactivate'} | {action:'view-ticket';id:string}
+type Update = {action:'read'|'deactivate'|'reactivate'} | {action:'view-ticket';id:string;ticketId?:string}
   | {action:'respond';id:string;status:'accepted'|'rejected'};
 type State = {owner:string;data:Activity;error:string};
 type PreferenceControls = {value:MemberSettings|null;saving:boolean;error:string;load:()=>void;change:(key:keyof Preferences,value:boolean)=>void};

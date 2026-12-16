@@ -27,6 +27,9 @@ export type TicketOrder = {
   tickets: {chain_id: number; contract_address: string; token_id: string; mint_hash: string | null; minted_at: string | null} | null;
 };
 
+export type TicketHistoryCursor = {at:string;id:string};
+export type TicketHistoryPage = {orders:TicketOrder[];nextCursor:string|null};
+
 export function ticketCountdownStart(order: TicketOrder) {
   const event = order.ticket_types?.events;
   if (event?.countdown_enabled && order.status === 'paid' && order.tickets && !order.sent_transfer && !order.activated_at &&

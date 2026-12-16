@@ -37,7 +37,8 @@ export async function promoterDashboard(did:string,page:number):Promise<Promoter
     plan==='free' ? {data:null,error:null} : database.from('promoter_profiles').select(profileFields).eq('privy_did',did).eq('is_public',true).maybeSingle(),
     plan==='free' ? null : promoterRegistration(did,proDomain()),
     database.from('events').select(eventFields,{count:'exact'}).eq('promoter_did',did).eq('is_test',testDomain()).is('ticket_types.removed_at',null)
-      .order('starts_at',{ascending:false}).range(page*20,page*20+19),
+      .order('created_at',{ascending:false,nullsFirst:false}).order('published_at',{ascending:false,nullsFirst:false})
+      .order('starts_at',{ascending:false}).order('id').range(page*20,page*20+19),
     plan==='free' ? {data:[],error:null} : database.rpc('outsyd_promoter_metrics',{p_actor:did,p_domain:proDomain()}),
   ]);
   expected(profile.error);expected(list.error);expected(metrics.error);

@@ -14,5 +14,8 @@ export default async function scheduleWebPush(_request,context) {
     method:'POST',headers:{Authorization:'Bearer '+secret},redirect:'error',signal:AbortSignal.timeout(25000),
   }).catch(()=>null);
   if (!response?.ok) throw new Error(`Outsyd push delivery was unavailable (${response?.status ?? 'unreachable'}).`);
+  const result = await response.json();
+  if (!Number.isInteger(result?.failures) || result.failures<0) throw new Error('Outsyd push delivery returned an invalid summary.');
+  if (result.failures>0) throw new Error(`Outsyd push delivery failed for ${result.failures} of ${result.checked} checked subscriptions.`);
   return new Response(null,{status:204});
 }

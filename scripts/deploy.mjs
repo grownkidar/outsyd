@@ -11,6 +11,9 @@ const rpcUrl = chain && resolveTicketRpc(chain.id,ETH_RPC_URL,ALCHEMY_API_KEY);
 if (!chain || !rpcUrl || !DEPLOYER_PRIVATE_KEY || !isAddress(NFT_ADMIN_ADDRESS ?? '') || !isAddress(NFT_MINTER_ADDRESS ?? '')) {
   throw new Error('Set the chain, RPC URL, deployer key, admin address and minter address before deployment.');
 }
+if (NFT_ADMIN_ADDRESS.toLowerCase() === NFT_MINTER_ADDRESS.toLowerCase()) {
+  throw new Error('Use a separate wallet for the contract admin and the mint worker.');
+}
 const account = privateKeyToAccount(DEPLOYER_PRIVATE_KEY);
 const transport = http(rpcUrl);
 const rpc = createPublicClient({ chain, transport });

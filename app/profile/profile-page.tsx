@@ -180,7 +180,7 @@ function SignedProfile() {
         <Avatar profile={profile} size={82}/>
         <div>
           <div className="profile-name-heading"><h2 id="profile-details">{profile.fullName.trim().split(/\s+/,1)[0]}</h2>
-            {pro?.active && (!pro.paidUntil || Date.parse(pro.paidUntil)>Date.now()) && <ProBadge state={pro.badge} domain={pro.domain} compact/>}
+            {pro?.active && (!pro.paidUntil || Date.parse(pro.paidUntil)>Date.now()) && <ProBadge state={pro.badge} compact/>}
           </div>
           {profile.username && <p className="profile-username">@{profile.username}</p>}
         </div>

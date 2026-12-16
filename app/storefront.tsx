@@ -59,7 +59,7 @@ export function Storefront({catalog,promptForProfile,initialMemberLayout}:{catal
   const {manualCity,detectedCity,chooseCity} = useBrowseLocation(cities);
   const homeCity = homeLocation(manualCity || detectedCity,profile?.city.trim() ?? '',cities);
   const discoverCity = cityFilter===ALL_CITIES ? '' : cityFilter || homeCity;
-  const cityOptions = [...new Set([homeCity,discoverCity,...cities].filter(Boolean))];
+  const cityOptions = [...new Set([homeCity,discoverCity,...cities,'Undisclosed'].filter(Boolean))];
   const firstName = profile?.fullName.trim().split(/\s+/)[0];
   const activeFilters = {city:cityFilter,category:category===ALL ? undefined : category,collection,q:query};
   const collectionTitle = collections.find(([key])=>key===collection)?.[1];
@@ -252,6 +252,7 @@ function CatalogContent({catalog,onReady,isHome,loading,homeCity,discoverCity=''
   const localEvents = events.filter(item=>cityKey(item.city)===cityKey(homeCity));
   const featured = cityFeaturedEvents(localEvents,homeCity,data.allowTestFeatured);
   const recommended = recommendedEvents(localEvents,profile?.interests ?? [],searchHistory?.accountId===accountId ? searchHistory?.interests ?? [] : []);
+  const eventsForYou = recommended.length ? recommended : localEvents.filter(event=>event.preview_only);
   const regional = [...events].sort((a,b)=>Number(cityKey(b.city)===cityKey(homeCity))-Number(cityKey(a.city)===cityKey(homeCity)));
   const popular = regional.filter(item=>item.collections?.includes('popular'));
   const popularEvents = popular.length ? popular : regional;
@@ -274,10 +275,10 @@ function CatalogContent({catalog,onReady,isHome,loading,homeCity,discoverCity=''
       </section>}
       <section className="event-shelf" aria-labelledby="city-events-heading">
         <div className="shelf-heading"><h2 id="city-events-heading">Events for you</h2>
-          {recommended.length>0 && <button type="button" className="plain" onClick={()=>browse('discover',{city:homeCity})}>See all</button>}
+          {eventsForYou.length>0 && <button type="button" className="plain" onClick={()=>browse('discover',{city:homeCity})}>See all</button>}
         </div>
-        {recommended.length ? <div className="shelf-items">{recommended.slice(0,6).map(card)}</div>
-          : !unavailable && <p className="empty">No upcoming events in {homeCity}.</p>}
+        {eventsForYou.length ? <div className="shelf-items">{eventsForYou.slice(0,6).map(card)}</div>
+          : !unavailable && <p className="empty">No events with tickets available{cityKey(homeCity)==='undisclosed' ? '.' : ` in ${homeCity}.`}</p>}
       </section>
       {collections.map(([key,label])=>{
         const items = regional.filter(item=>item.collections?.includes(key));

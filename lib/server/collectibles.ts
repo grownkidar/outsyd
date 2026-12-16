@@ -4,7 +4,7 @@ import type { CollectibleOffer,Shipment } from '@/lib/activity';
 import { testCollectibles,testEvent } from '@/lib/test-event';
 import { db, RequestError } from './db';
 import { localDb } from './local-db';
-import { hasHostedDatabase,localTestingEnabled } from './mode';
+import { hasHostedDatabase,localTestingEnabled,paystackTestMode } from './mode';
 import { getProfile } from './profiles';
 
 const buyerFields = 'id,order_id,item_name,event_title,status,offered_at,responded_at';
@@ -37,8 +37,8 @@ export async function memberCollectibles(did:string):Promise<CollectibleOffer[]>
     }));
   }
   if (!hasHostedDatabase()) return [];
-  const {data,error} = await db().from('collectible_offers').select(`${buyerFields},collectible_campaigns(image_url)`)
-    .eq('privy_did',did).order('offered_at',{ascending:false})
+  const {data,error} = await db().from('collectible_offers').select(`${buyerFields},collectible_campaigns!inner(image_url,events!inner())`)
+    .eq('privy_did',did).eq('collectible_campaigns.events.is_test',paystackTestMode()).order('offered_at',{ascending:false})
     .overrideTypes<Array<OfferRow & {collectible_campaigns:{image_url:string|null}|null}>,{merge:false}>();
   if (error) throw error;
   return data.map(({collectible_campaigns,...offer})=>({...offer,image_url:collectible_campaigns?.image_url ?? null}));
@@ -61,7 +61,12 @@ export async function respondCollectible(did:string,id:string,status:Response) {
     return database.prepare('select status from test_collectible_offers where id=? and privy_did=?').get(id,did)?.status;
   }
   if (!hasHostedDatabase()) throw new RequestError('Collectibles are unavailable.',503);
-  const {data,error} = await db().rpc('outsyd_respond_collectible',{p_id:id,p_did:did,p_status:status});
+  const database = db();
+  const match = await database.from('collectible_offers').select('id,collectible_campaigns!inner(events!inner())')
+    .eq('id',id).eq('privy_did',did).eq('collectible_campaigns.events.is_test',paystackTestMode()).maybeSingle();
+  if (match.error) throw match.error;
+  if (!match.data) throw new RequestError('This collectible offer was not found.',404);
+  const {data,error} = await database.rpc('outsyd_respond_collectible',{p_id:id,p_did:did,p_status:status});
   if (error?.code === 'P0001') throw new RequestError(error.message,409);
   if (error) throw error;
   if (!data) throw new RequestError('This collectible offer was not found.',404);
@@ -71,7 +76,8 @@ export async function respondCollectible(did:string,id:string,status:Response) {
 export async function canFulfillCollectibles(did:string) {
   if (localTestingEnabled()) return process.env.OUTSYD_LOCAL_PROMOTER_DID === did;
   if (!hasHostedDatabase()) return false;
-  const {data,error} = await db().from('collectible_campaigns').select('id').eq('promoter_did',did).limit(1);
+  const {data,error} = await db().from('collectible_campaigns').select('id,events!inner()')
+    .eq('promoter_did',did).eq('events.is_test',paystackTestMode()).limit(1);
   if (error) throw error;
   return Boolean(data.length);
 }
@@ -84,8 +90,9 @@ export async function promoterShipments(did:string):Promise<Shipment[]> {
   if (!hasHostedDatabase()) throw new RequestError('Fulfillment is unavailable.',503);
   if (!await canFulfillCollectibles(did)) throw new RequestError('No collectible campaigns are assigned to your account.',403);
   const {data,error} = await db().from('collectible_offers')
-    .select('id,item_name,event_title,shipping_name,shipping_address,shipping_city,responded_at,collectible_campaigns!inner(promoter_did)')
-    .eq('collectible_campaigns.promoter_did',did).eq('status','accepted').order('responded_at',{ascending:false})
+    .select(`${promoterFields},collectible_campaigns!inner(promoter_did,events!inner())`)
+    .eq('collectible_campaigns.promoter_did',did).eq('collectible_campaigns.events.is_test',paystackTestMode())
+    .eq('status','accepted').order('responded_at',{ascending:false})
     .overrideTypes<Array<Shipment & {collectible_campaigns:{promoter_did:string}}>,{merge:false}>();
   if (error) throw error;
   return data.map(({collectible_campaigns,...shipment}) => shipment);

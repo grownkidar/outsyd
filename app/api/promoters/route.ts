@@ -8,6 +8,7 @@ import { requireActiveMember } from '@/lib/server/member-settings';
 import { promoterEarnings } from '@/lib/server/promoter-earnings';
 import { attendeeExport,changeTeam,checkInPromoterTicket,createEventActivationLink,distribute,eventActivationReport,eventForActivationLink,eventTools,promoterDashboard,requirePro,saveDiscount,savePromoterAvatar,savePromoterEvent,savePromoterProfile,saveTicketVenue } from '@/lib/server/promoter-workspace';
 import { uploadedWebp } from '@/lib/server/uploaded-image';
+import { limitRequest } from '@/lib/server/request-limits';
 import { createHash } from 'node:crypto';
 
 const uuid = z.uuid();
@@ -67,6 +68,7 @@ export function POST(request:Request) {
     const did = await authenticate(request);
     await requireActiveMember(did);
     const upload = new URL(request.url).searchParams.get('upload');
+    if (upload==='avatar' || upload==='cover') await limitRequest(did,'image-upload');
     if (upload==='avatar') {
       await requirePro(did,'basic');
       const image = await uploadedWebp(request,{maxBytes:3*1048576,width:480,height:480,quality:82});
@@ -85,6 +87,7 @@ export function POST(request:Request) {
     const parsed = actions.safeParse(await readJson(request));
     if (!parsed.success) throw new RequestError(parsed.error.issues[0]?.message ?? 'Check the form and try again.',400);
     const input = parsed.data;
+    await limitRequest(did,input.action==='check-in' ? 'check-in' : 'promoter-edit');
     switch (input.action) {
       case 'profile': return savePromoterProfile(did,input.value);
       case 'remove-avatar': return savePromoterAvatar(did,null);

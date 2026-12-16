@@ -23,8 +23,8 @@ export function OnboardingPage({returnTo}: {returnTo:string}) {
       <ThemeToggle/>
     </div>
     <div className="entry-content onboarding-content">
-      <h1>Set up your profile</h1>
       <PageAccess page="profile">
+        <h1>Set up your profile</h1>
         <OnboardingForm returnTo={returnTo}/>
       </PageAccess>
     </div>

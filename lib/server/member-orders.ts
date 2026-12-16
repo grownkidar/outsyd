@@ -1,12 +1,12 @@
 import 'server-only';
-import { receivedTicketId,type TicketOrder } from '@/lib/ticket-view';
+import { receivedTicketId,ticketMatches,type TicketHistoryCursor,type TicketHistoryPage,type TicketOrder } from '@/lib/ticket-view';
 import { isUndisclosedLocation } from '@/lib/catalog';
 import { db } from './db';
-import { localOrders } from './local-tickets';
+import { localOrderRows,localOrders } from './local-tickets';
 import { hasHostedDatabase,localTestingEnabled,paystackTestMode } from './mode';
 import { linkedWalletAddresses } from './auth';
 
-const orderFields = 'id,privy_did,method,status,expires_at,paid_at,checkout_url,wallet_address,quantity,created_at,ticket_types(name,events(id,slug,published,is_test,title,starts_at,ends_at,venue,city,image_url,ticket_transfers_allowed,countdown_enabled))';
+const orderFields = 'id,privy_did,method,status,expires_at,paid_at,checkout_url,wallet_address,quantity,created_at,ticket_types!inner(name,events!inner(id,slug,published,is_test,title,starts_at,ends_at,venue,city,image_url,ticket_transfers_allowed,countdown_enabled))';
 const issuedTicketFields = `id,owner_wallet,chain_id,contract_address,token_id,mint_hash,minted_at,orders!inner(${orderFields})`;
 const ticketFields = `${issuedTicketFields},promoter_checkins(checked_in_at),ticket_transfers(id,status,to_wallet,message,confirmed_at)`;
 type TicketEvent = NonNullable<NonNullable<TicketOrder['ticket_types']>['events']>;
@@ -16,6 +16,7 @@ type Transfer = {id:string;status:string;to_wallet:string;message:string|null;co
 type IssuedTicket = NonNullable<TicketOrder['tickets']> & {id:string;owner_wallet:string;orders:Payment};
 type OwnedTicket = IssuedTicket & {ticket_transfers:Transfer[];promoter_checkins:{checked_in_at:string}|null};
 type SentTransfer = {id:string;confirmed_at:string;to_wallet:string;tx_hash:string|null;tickets:IssuedTicket};
+const historyPageSize = 25;
 
 function privatePayment({privy_did:_owner,created_at:_created,ticket_types,...payment}:Payment) {
   if (!ticket_types?.events) return {...payment,ticket_types};
@@ -24,20 +25,34 @@ function privatePayment({privy_did:_owner,created_at:_created,ticket_types,...pa
     events:{...details,slug:published && is_test===paystackTestMode() ? slug : undefined}}};
 }
 
-export async function memberOrders(did:string): Promise<TicketOrder[]> {
-  if (localTestingEnabled()) return localOrders(did);
+function memberWallets(did:string) {
+  return process.env.PRIVY_APP_SECRET ? linkedWalletAddresses(did).catch(() => []) : Promise.resolve([] as string[]);
+}
+
+export async function memberOrders(did:string, ids?:string[], linkedWallets?:string[]): Promise<TicketOrder[]> {
+  if (ids?.length===0) return [];
+  if (localTestingEnabled()) return localOrders(did,ids);
   if (!hasHostedDatabase()) return [];
   const database = db();
-  const external = process.env.PRIVY_APP_SECRET
-    ? linkedWalletAddresses(did).catch(() => []) : Promise.resolve([] as string[]);
+  const test = paystackTestMode();
+  const external = linkedWallets ? Promise.resolve(linkedWallets) : memberWallets(did);
+  const paymentQuery = database.from('orders').select(orderFields).eq('privy_did',did).eq('ticket_types.events.is_test',test)
+    .neq('status','paid').order('created_at',{ascending:false}).limit(100);
+  const ownedQuery = database.from('tickets').select(ticketFields).eq('owner_did',did).eq('orders.ticket_types.events.is_test',test)
+    .order('created_at',{ascending:false}).limit(100);
+  const sentQuery = database.from('ticket_transfers').select(`id,confirmed_at,to_wallet,tx_hash,tickets!inner(${issuedTicketFields})`)
+    .eq('from_did',did).eq('tickets.orders.ticket_types.events.is_test',test).eq('status','confirmed').not('confirmed_at','is',null)
+    .order('confirmed_at',{ascending:false}).limit(100);
   const [paymentRows, ownedRows, walletRows, sentRows] = await Promise.all([
-    database.from('orders').select(orderFields).eq('privy_did',did).neq('status','paid').order('created_at',{ascending:false}).limit(100),
-    database.from('tickets').select(ticketFields).eq('owner_did',did).order('created_at',{ascending:false}).limit(100),
-    external.then(async (wallets)=>wallets.length ? await database.from('tickets').select(ticketFields).is('owner_did',null)
-      .in('owner_wallet',wallets).order('created_at',{ascending:false}).limit(100) : {data:[],error:null}),
-    database.from('ticket_transfers').select(`id,confirmed_at,to_wallet,tx_hash,tickets!inner(${issuedTicketFields})`)
-      .eq('from_did',did).eq('status','confirmed').not('confirmed_at','is',null)
-      .order('confirmed_at',{ascending:false}).limit(100),
+    ids ? paymentQuery.in('id',ids) : paymentQuery,
+    ids ? ownedQuery.in('id',ids) : ownedQuery,
+    external.then(async (wallets)=>{
+      if (!wallets.length) return {data:[],error:null};
+      const query = database.from('tickets').select(ticketFields).is('owner_did',null)
+        .in('owner_wallet',wallets).eq('orders.ticket_types.events.is_test',test).order('created_at',{ascending:false}).limit(100);
+      return ids ? await query.in('id',ids) : await query;
+    }),
+    ids ? sentQuery.in('id',ids) : sentQuery,
   ]);
   if (paymentRows.error) throw paymentRows.error;
   if (ownedRows.error) throw ownedRows.error;
@@ -90,8 +105,31 @@ export async function memberOrders(did:string): Promise<TicketOrder[]> {
   return orders;
 }
 
-export async function markTicketViewed(did:string,receiptId:string) {
-  const orders = await memberOrders(did);
+export async function memberTicketPage(did:string, activeOnly:boolean, after?:TicketHistoryCursor): Promise<TicketHistoryPage> {
+  const pageSize = activeOnly ? 100 : historyPageSize;
+  if (localTestingEnabled()) {
+    const rows = localOrderRows(did,pageSize+1,undefined,after);
+    const last = rows[pageSize-1];
+    const orders = rows.slice(0,pageSize).map(({order})=>order);
+    return {orders:activeOnly ? orders.filter(order=>ticketMatches(order,'tickets')) : orders,
+      nextCursor:rows.length>pageSize ? `${last.at}|${last.order.id}` : null};
+  }
+  if (!hasHostedDatabase()) return {orders:[],nextCursor:null};
+  const wallets = await memberWallets(did);
+  const {data,error} = await db().rpc('outsyd_member_ticket_index',{
+    p_did:did,p_wallets:wallets,p_test:paystackTestMode(),p_at:after?.at ?? null,p_id:after?.id ?? null,p_limit:pageSize+1,p_active_only:activeOnly,
+  });
+  if (error) throw error;
+  const page = data as TicketHistoryCursor[];
+  const last = page[pageSize-1];
+  const ids = page.slice(0,pageSize).map(({id})=>id);
+  const records = new Map((await memberOrders(did,ids,wallets)).map(order=>[order.id,order]));
+  return {orders:ids.flatMap(id=>{const order=records.get(id);return order ? [order] : [];}),
+    nextCursor:page.length>pageSize ? `${last.at}|${last.id}` : null};
+}
+
+export async function markTicketViewed(did:string,receiptId:string,ticketId?:string) {
+  const orders = await memberOrders(did,ticketId ? [ticketId] : undefined);
   if (!orders.some(order=>order.unseen_receipt===receiptId)) return;
   const {error} = await db().from('ticket_receipt_views').upsert({privy_did:did,receipt_id:receiptId},
     {onConflict:'privy_did,receipt_id',ignoreDuplicates:true});

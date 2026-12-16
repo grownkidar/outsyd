@@ -261,7 +261,7 @@ export function PromoterWorkspace({access,test,showProfile,showEarnings,payoutPr
   return <div className="promoter-workspace">
     <header className="pro-workspace-header">
       <div><p className="pro-plan-status">{plan?.name}</p><h2>Promoter workspace</h2>
-      {test && <p className="muted">Test workspace</p>}
+      <p className="muted">{test ? 'Test workspace' : 'Live workspace'}</p>
       {access.plan!=='free' && <p className="muted">{access.source==='grant' ? 'Complimentary access' : access.cycle==='monthly' ? 'Monthly plan' : 'Annual plan'} · Access through {new Intl.DateTimeFormat('en-NG',{dateStyle:'long',timeZone:'Africa/Lagos'}).format(new Date(access.paidUntil))}</p>}</div>
       <div className="pro-actions">
         <Link className="button secondary" href="/promoters?view=plans">{free ? 'Subscribe for more benefits' : 'Change plan'}</Link>
@@ -289,7 +289,12 @@ export function PromoterWorkspace({access,test,showProfile,showEarnings,payoutPr
     </div>}
     {data && tab==='events' && <>
       <div ref={editor}>{editing!==undefined && <EventEditor key={editing?.id ?? 'new'} event={editing} premium={premium} free={free} cancel={()=>setEditing(undefined)}
-        onSubmit={async value=>{await action({action:'event',value});setEditing(undefined);reload();}}/>}</div>
+        onSubmit={async value=>{
+          await action({action:'event',value});
+          if (!editing) { setPage(0);setData(undefined); }
+          setEditing(undefined);
+          reload();
+        }}/>}</div>
       <section className="profile-panel pro-panel">
         <div className="pro-heading"><h2>Your events</h2>
           <button className="button primary" onClick={()=>setEditing(null)}><Plus size={18}/> Create event</button>

@@ -2,9 +2,10 @@ import 'server-only';
 import { preferenceDefaults, type MemberSettings, type Preferences } from '@/lib/activity';
 import { db, RequestError } from './db';
 import { localDb } from './local-db';
-import { hasHostedDatabase, localTestingEnabled } from './mode';
+import { hasHostedDatabase, localTestingEnabled,paystackTestMode } from './mode';
 
 type SettingsRow = {preferences:Partial<Preferences> | string;read_through:string | null;deactivated_at:string | null};
+type HostedSettings = SettingsRow & {test_read_through:string|null;test_deactivated_at:string|null};
 const settingsFields = 'preferences,read_through,deactivated_at';
 
 function settingsFromRow(row:SettingsRow|null) {
@@ -17,9 +18,10 @@ export async function readMemberSettings(did: string) {
   if (localTestingEnabled()) {
     row = (localDb().prepare('select * from member_settings where privy_did=?').get(did) as SettingsRow | undefined) ?? null;
   } else if (hasHostedDatabase()) {
-    const {data,error} = await db().from('member_settings').select(settingsFields).eq('privy_did',did).maybeSingle();
+    const {data,error} = await db().from('member_settings').select(settingsFields+',test_read_through,test_deactivated_at').eq('privy_did',did).maybeSingle();
     if (error) throw error;
-    row = data as SettingsRow | null;
+    const stored = data as HostedSettings|null;
+    row = stored && paystackTestMode() ? {...stored,read_through:stored.test_read_through,deactivated_at:stored.test_deactivated_at} : stored;
   }
   return settingsFromRow(row);
 }
@@ -32,7 +34,7 @@ export async function saveMemberPreferences(did:string, value:Partial<Preference
       where member_settings.deactivated_at is null returning preferences`).get(did,JSON.stringify(value));
     stored = typeof row?.preferences === 'string' ? JSON.parse(row.preferences) as Partial<Preferences> : null;
   } else if (hasHostedDatabase()) {
-    const {data,error} = await db().rpc('merge_outsyd_member_preferences',{p_did:did,p_preferences:value});
+    const {data,error} = await db().rpc('merge_outsyd_member_preferences',{p_did:did,p_preferences:value,p_test:paystackTestMode()});
     if (error) throw error;
     stored = data as Partial<Preferences> | null;
   } else {
@@ -53,9 +55,10 @@ export async function changeMemberSettings(did:string, change:{action:'read'|'de
       on conflict(privy_did) do update set ${column}=excluded.${column} returning ${settingsFields}`).get(did,value);
     return settingsFromRow(row as SettingsRow);
   } else if (hasHostedDatabase()) {
-    const {data,error} = await db().from('member_settings').upsert({privy_did:did,...patch}).select(settingsFields).single();
+    const {data,error} = await db().rpc('outsyd_change_member_state',{p_did:did,p_test:paystackTestMode(),p_action:change.action});
     if (error) throw error;
-    return settingsFromRow(data as SettingsRow);
+    if (!data) throw new RequestError('Reactivate your account in Settings.',403);
+    return readMemberSettings(did);
   } else {
     throw new RequestError('Account settings are unavailable.',503);
   }
