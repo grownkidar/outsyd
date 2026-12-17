@@ -1,6 +1,7 @@
 .env*
 !.env.example
 .next/
+.netlify/
 node_modules/
 supabase/.temp/
 *.tsbuildinfo
