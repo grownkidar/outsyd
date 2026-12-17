@@ -11,7 +11,7 @@ import { ProfileDetailsForm } from '../profile/profile-details-form';
 import { withReturnPath } from '../return-path';
 import { ThemeToggle } from '../theme';
 
-export function OnboardingPage({returnTo}: {returnTo:string}) {
+export function OnboardingPage({returnTo,beta}: {returnTo:string;beta:boolean}) {
   const {ready,signedIn} = useAccount();
   const router = useRouter();
   useEffect(() => {
@@ -19,7 +19,10 @@ export function OnboardingPage({returnTo}: {returnTo:string}) {
   },[ready,signedIn,router,returnTo]);
   return <main className="entry-page onboarding-page">
     <div className="entry-header">
-      <div className="wordmark"><img src="/assets/outsyd-mark.svg" alt="Outsyd" width="156" height="36"/></div>
+      <div className="wordmark workspace-wordmark">
+        <img src="/assets/outsyd-mark.svg" alt="Outsyd" width="156" height="36"/>
+        {beta && <span className="workspace-beta-label desktop-beta-label">Beta</span>}
+      </div>
       <ThemeToggle/>
     </div>
     <div className="entry-content onboarding-content">

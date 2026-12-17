@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import type { Event } from '@/lib/catalog';
+import { discoverHref,type Event } from '@/lib/catalog';
 import { PageAccess } from '../page-access';
 import { PageSkeleton } from '../page-skeleton';
 import { WorkspacePage } from '../workspace-page';
@@ -24,7 +24,7 @@ function SavedEvents({events,unavailable}: {events:Event[]; unavailable:boolean}
   const saved = events.filter((item) => savedIds.includes(item.id));
   if (!saved.length) return <div className="empty saved-empty">
     <p>Save events you want to come back to.</p>
-    <Link href="/?tab=discover" className="button secondary">Discover events <ArrowRight size={17} aria-hidden="true"/></Link>
+    <Link href={discoverHref()} className="button secondary">Discover events <ArrowRight size={17} aria-hidden="true"/></Link>
   </div>;
   return <div className="grid">
     {saved.map((item) => <EventCard key={item.id} event={item} toggle={toggleSaved} saved/>)}

@@ -24,7 +24,9 @@ export function Fulfillment() {
   if (!loading && !canFulfill) return <p className="notice">Collectible fulfillment is available to the promoters assigned to an offer.</p>;
   if (!items) return <p role="status" className="notice">Loading shipments…</p>;
   return items.length ? <ul className="collectible-list">{items.map((item)=><li className="profile-panel stack" key={item.id}>
-    <h2>{item.item_name}</h2><p className="muted">{item.event_title}</p>
+    <h2>{item.item_name}</h2><p className="muted">{item.event_title} · Accepted <time dateTime={item.responded_at}>{new Intl.DateTimeFormat('en-NG',{
+      dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Lagos',
+    }).format(new Date(item.responded_at))}</time></p>
     <address><strong>{item.shipping_name}</strong><br/>{item.shipping_address}<br/>{item.shipping_city}</address>
   </li>)}</ul> : <p className="notice">Approved shipments will appear here.</p>;
 }

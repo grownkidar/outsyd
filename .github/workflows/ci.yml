@@ -31,3 +31,11 @@ jobs:
       - run: npm test
       - run: npm audit --omit=dev --audit-level=moderate
       - run: npm run build
+      - run: npm ci
+        working-directory: docs-site
+      - run: npm test
+        working-directory: docs-site
+      - run: npm audit --omit=dev --audit-level=moderate
+        working-directory: docs-site
+      - run: npm run build
+        working-directory: docs-site

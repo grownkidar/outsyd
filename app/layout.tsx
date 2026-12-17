@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import localFont from 'next/font/local';
 import { AccountProvider } from './account';
 import { AppAccess } from './app-access';
@@ -38,9 +39,10 @@ export const viewport: Viewport = { viewportFit: 'cover' };
 
 const initializeTheme = "(()=>{let t;try{t=localStorage.getItem('outsyd:theme')}catch{}document.documentElement.dataset.theme=t==='light'||t==='dark'?t:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'})()";
 
-export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const nonce = (await headers()).get('x-outsyd-nonce') ?? undefined;
   return <html lang="en" className={`${clashDisplay.variable} ${generalSans.variable}`} suppressHydrationWarning>
-    <head><script dangerouslySetInnerHTML={{__html:initializeTheme+ ';' + initializeMobileSplash}}/></head>
+    <head><script nonce={nonce} dangerouslySetInnerHTML={{__html:initializeTheme+ ';' + initializeMobileSplash}}/></head>
     <body>
       <MobileSplash/>
       <div id="outsyd-content">

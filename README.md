@@ -6,6 +6,10 @@ Outsyd is an event discovery and ticketing web app. Customers sign in through Pr
 
 Use Node.js 24. Run `npm ci`, then `npm run dev`. Open http://localhost:3000. With Supabase credentials absent, the app runs in preview mode with labeled sample events and purchase buttons open event details. The samples and illustrative photographs are separate from live inventory.
 
+## Public Beta release
+
+Use the [Beta release steps](docs/ticketing.md#publish-only-outsyd-beta-on-netlify) to publish the app and [Outsyd Docs](docs-site/README.md) together. The Beta build checks for Test payments, Base Sepolia, and the companion Docs site.
+
 ## Book a local test ticket
 
 **Outsyd Test Night** has free Regular, VIP and VVIP test tickets. The local workflow uses your Privy account and issues a real ERC-721 NFT on Anvil, chain ID `31337`. Sample events elsewhere in the catalog remain previews.
@@ -66,6 +70,12 @@ For another host, run `node scripts/run-mainnet-ticket-worker.mjs` once a minute
 ### Receive Paystack payouts
 
 This app uses one Paystack merchant. Card and bank-transfer transactions belong to the Paystack business whose secret key is configured in `PAYSTACK_SECRET_KEY`. Paystack pays live proceeds into the settlement account in that business's dashboard. The ETH checkout instead pays the configured `ETH_TREASURY_ADDRESS`.
+
+Live promoter withdrawals run through **Promoters → Earnings & Payouts**. A ticket payment becomes withdrawable after the worker or **Check Paystack** finds it in a successful settlement. The current minimum for a Live withdrawal is ₦50. A cleared balance is reduced by verified refunds, Outsyd commission and payment processing fees.
+
+Before enabling a promoter's bank destination, an authorized database operator records the legal name in `live_payout_identities` after checking an independent identity source. Record the promoter’s Privy ID, verified legal name and verifier’s Privy ID. The bank result, verified name and Outsyd profile name must match. Keep identity documents and numbers in the authorized verification process. This review is separate from granting Pro access or waiving the badge verification requirement.
+
+Configure `OUTSYD_FINANCE_ADMINS` with the Privy IDs of the people who may review and release live withdrawals. A separate reviewer must handle their own promoter account's requests. Approval rechecks the reserved balance and verified bank account. **Send live bank transfer** submits the transfer to Paystack. The merchant needs a funded Paystack balance and access to Transfers. Confirm the provider status from Finance review when Paystack requires approval. Set `OUTSYD_LIVE_PAYOUT_REQUESTS=0` to pause new requests and sends. [Paystack Transfers](https://paystack.com/docs/transfers/)
 
 1. In your Paystack business dashboard, complete **Compliance** and select **Activate Business**. In Nigeria, a Starter Business uses a personal bank account whose details match the verified owner. A Registered Business uses a corporate bank account whose name matches the registration document. [Business activation](https://support.paystack.com/en/articles/2125506) · [Paystack Nigeria compliance](https://support.paystack.com/en/articles/2123970)
 2. Open **Settings → Accounts** and review or change the payout account. Paystack processes eligible payouts on its payout schedule. [Paystack payout instructions](https://support.paystack.com/en/articles/2125314)

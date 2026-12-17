@@ -6,6 +6,7 @@ import { runTransfer } from '@/lib/server/ticket-transfers';
 import { reconcileProBilling } from '@/lib/server/pro-billing';
 import { livePaystackOnBaseSepolia,paystackTestMode } from '@/lib/server/mode';
 import { ticketChainMatchesMode } from '@/lib/ticket-chains';
+import { reconcileNextTicketPayment } from '@/lib/server/ticket-finance';
 
 export const maxDuration = 60;
 
@@ -29,11 +30,12 @@ export function POST(request: Request) {
       .gt('created_at',new Date(Date.now()-7*86400000).toISOString())
       .order('last_checked_at',{ascending:true,nullsFirst:true}).order('created_at').limit(6);
     if (error) throw error;
-    const [payments] = await Promise.all([Promise.allSettled((data as Order[]).map(async (item) => {
+    const [payments,,finance] = await Promise.all([Promise.allSettled((data as Order[]).map(async (item) => {
       const { error: writeError } = await database.from('orders').update({last_checked_at:new Date().toISOString()}).eq('id',item.id);
       if (writeError) throw writeError;
       return verifyPayment(item);
-    })),reconcileProBilling().catch(()=>console.error('Outsyd could not reconcile Pro billing.'))]);
+    })),reconcileProBilling().catch(()=>console.error('Outsyd could not reconcile Pro billing.')),
+      reconcileNextTicketPayment().catch(()=> 'retrying')]);
     const transfer = await runTransfer().catch((cause:unknown)=>{
       console.error('Outsyd transfer job failed',cause instanceof Error ? cause.name : 'unknown error');
       return 'retrying';
@@ -42,6 +44,7 @@ export function POST(request: Request) {
       chainId,
       checked: payments.length,
       verificationErrors: payments.filter((item) => item.status === 'rejected').length,
+      finance,
       mint: await runMint(),
       transfer,
     };

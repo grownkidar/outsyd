@@ -12,6 +12,7 @@ export type CollectibleOffer = {
 export type Shipment = Pick<CollectibleOffer,'id'|'item_name'|'event_title'> & {
   shipping_name:string; shipping_address:string; shipping_city:string | null; responded_at:string;
 };
+export type CollectibleCampaign = {id:string;title:string;quantity:number;image_url:string|null};
 export type Notice = {
   id:string; kind:'event' | 'ended' | 'payment' | 'ticket' | 'collectible';
   title:string; detail:string; date:string; href:string; unread:boolean; takeSnap?:boolean;

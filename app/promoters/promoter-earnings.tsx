@@ -12,11 +12,13 @@ const statusLabels:Record<EarningsStatus,string> = {
   payment_review:'Payment under review',
   dispute_review:'Dispute under review',
   refunded:'Refunded',
+  settled:'Settled',
+  legacy_sale:'Earlier sale · fee details unavailable',
 };
 const transactionDate = new Intl.DateTimeFormat('en-NG',{dateStyle:'medium',timeZone:'Africa/Lagos'});
 const amount = (kobo:number|string|null) => kobo===null ? '—' : typeof kobo==='string' ? formatEarningsTotal(kobo) : money(kobo);
 
-export function EarningsStatement({report,page,onPage}:{report:EarningsReport;page:number;onPage:(page:number)=>void}) {
+export function EarningsStatement({report,page,onPage,onSync,syncing}:{report:EarningsReport;page:number;onPage:(page:number)=>void;onSync?:(id:string)=>void;syncing?:string}) {
   if (report.count===0) return <div className="pro-empty"><p>Ticket payments recorded in the earnings ledger will appear here.</p></div>;
 
   const {totals} = report;
@@ -27,8 +29,8 @@ export function EarningsStatement({report,page,onPage}:{report:EarningsReport;pa
     { label:'Gross ticket sales',value:totals.grossSalesKobo },
     { label:'Outsyd commission',value:totals.commissionKobo,note:totals.refundsKobo!=='0' ? 'After commission reversals' : undefined },
     { label:'Payment processing',value:totals.processingFeeKobo,note:feeNote },
-    { label:'Net earnings',value:totals.netEarningsKobo,note:totals.netEarningsKobo===null ? 'Awaiting settlement reconciliation' : undefined },
-    { label:'Pending balance',value:null,note:`${formatEarningsTotal(totals.unreconciledPaymentsKobo)} in payments to reconcile` },
+    { label:'Net earnings',value:totals.netEarningsKobo,note:totals.netEarningsKobo===null && totals.unreconciledPaymentsKobo!=='0' ? 'Awaiting settlement reconciliation' : undefined },
+    { label:'Pending balance',value:totals.unreconciledPaymentsKobo,note:totals.unreconciledPaymentsKobo!=='0' ? 'Gross payments awaiting reconciliation' : undefined },
     { label:'Available balance',value:totals.availableKobo },
     { label:'Payouts pending',value:totals.payoutsPendingKobo },
     { label:'Total paid out',value:totals.paidOutKobo },
@@ -57,7 +59,11 @@ export function EarningsStatement({report,page,onPage}:{report:EarningsReport;pa
           <td>{item.quantity}</td>
           <td>{item.reviewKobo>0 ? <span className="muted">{money(item.reviewKobo)} in review</span> : money(item.grossSalesKobo)}</td>
           <td>{money(item.commissionKobo)}</td><td>{amount(item.processingFeeKobo)}</td><td>{money(item.refundsKobo)}</td>
-          <td>{amount(item.netEarningsKobo)}</td><td>{statusLabels[item.status]}</td>
+          <td>{amount(item.netEarningsKobo)}</td><td>{statusLabels[item.status]}
+            {onSync && ['awaiting_settlement','awaiting_processing_fee','dispute_review'].includes(item.status) &&
+              <div><button className="plain" type="button" disabled={Boolean(syncing)} onClick={()=>onSync(item.id)}>
+                {syncing===item.id ? 'Checking…' : 'Check Paystack'}
+              </button></div>}</td>
         </tr>)}</tbody>
       </table>
     </div>
@@ -76,6 +82,8 @@ export function PromoterEarnings({payoutPreview=false}:{payoutPreview?:boolean})
   const [loading,setLoading] = useState(true);
   const [error,setError] = useState('');
   const [retry,setRetry] = useState(0);
+  const [syncing,setSyncing] = useState<string>();
+  const [syncNotice,setSyncNotice] = useState('');
 
   useEffect(()=>{
     const controller = new AbortController();
@@ -96,6 +104,19 @@ export function PromoterEarnings({payoutPreview=false}:{payoutPreview?:boolean})
     setLoading(true);setError('');setSelection({event,page});
   }
 
+  async function syncPayment(id:string) {
+    if (syncing) return;
+    setSyncing(id);setSyncNotice('');
+    try {
+      const result = await api<{status:EarningsStatus;adjustmentPending?:boolean}>('/api/promoters',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'sync-payment',id}),
+      });
+      setSyncNotice(result.adjustmentPending ? 'A payment adjustment is awaiting confirmation in Paystack.' : statusLabels[result.status]);
+      setRetry(value=>value+1);
+    } catch (cause) {setSyncNotice(cause instanceof Error ? cause.message : 'Paystack could not be checked.');}
+    finally {setSyncing(undefined);}
+  }
+
   return <section className="profile-panel pro-panel" aria-labelledby="promoter-earnings-heading">
     <div className="pro-heading">
       <h2 id="promoter-earnings-heading">Earnings &amp; Payouts</h2>
@@ -111,9 +132,11 @@ export function PromoterEarnings({payoutPreview=false}:{payoutPreview?:boolean})
       <p>{error}</p><button type="button" className="plain" onClick={()=>{setLoading(true);setError('');setRetry(value=>value+1);}}>Retry</button>
     </div>}
     {!loading && !error && (report
-      ? <EarningsStatement report={report} page={selection.page} onPage={page=>changeSelection(selection.event,page)}/>
+      ? <EarningsStatement report={report} page={selection.page} onPage={page=>changeSelection(selection.event,page)}
+        onSync={result?.available && result.domain==='live' ? id=>void syncPayment(id) : undefined} syncing={syncing}/>
       : <div className="pro-empty"><p>Earnings reporting is being set up for this workspace.</p></div>)}
-    {payoutPreview ? <PromoterPayouts/> : <div className="pro-actions">
+    {syncNotice && <p role="status" className="muted">{syncNotice}</p>}
+    {payoutPreview ? <PromoterPayouts reconciliationVersion={retry}/> : <div className="pro-actions">
       <button type="button" className="button primary" disabled>Request Payment</button>
       <p className="muted">Payment requests are unavailable in this workspace.</p>
     </div>}

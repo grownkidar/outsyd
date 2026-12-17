@@ -8,11 +8,11 @@ export const metadata: Metadata = {title:'My tickets | Outsyd'};
 
 export default async function Page({searchParams}: {searchParams:Promise<Record<string,string|string[]|undefined>>}) {
   const {tab,ticket,reference,transfer} = await searchParams;
-  const selected: TicketTab = tab === 'collectibles' || tab === 'history' ? tab : 'tickets';
-  const selectedTicket = typeof ticket === 'string' && ticketId.test(ticket) ? ticket : undefined;
   const paymentReference = typeof reference === 'string' && ticketPaymentReference.test(reference)
     ? reference : undefined;
-  const live = hasHostedDatabase();
+  const selected: TicketTab = !paymentReference && (tab === 'collectibles' || tab === 'history') ? tab : 'tickets';
+  const selectedTicket = !paymentReference && typeof ticket === 'string' && ticketId.test(ticket) ? ticket : undefined;
+  const hosted = hasHostedDatabase();
   return <TicketsPage tab={selected} selectedTicket={selectedTicket} reference={paymentReference} transfer={transfer === '1' && Boolean(selectedTicket)}
-    available={live || localTestingEnabled()} live={live}/>;
+    available={hosted || localTestingEnabled()} hosted={hosted}/>;
 }

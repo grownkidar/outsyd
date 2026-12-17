@@ -1,5 +1,17 @@
 # Ticketing deployment
 
+## Publish only Outsyd Beta on Netlify
+
+Create the app and Docs projects from the same reviewed GitHub revision. Use the repository root, `npm run build:beta`, `.next`, and Node.js 24 for the app. Keep the app unpublished until the companion Docs project has passed its checks. The app's `netlify.app` address serves the Beta landing page at `/` and the app at `/app`.
+
+Set `OUTSYD_BETA_ONLY=1`, `NEXT_PUBLIC_CHAIN_ID=84532`, and the Paystack Test secret key in the app project's environment. Set `APP_URL` to its HTTPS origin and configure the Test database, Privy app, existing Base Sepolia ticket contract, funded Sepolia minter, RPC settings, and worker secret. The existing Sepolia tickets keep their current contract. Plan a separate Base Mainnet issuer for the eventual Live launch. Give the build and functions their required settings and keep secrets server-side. Keep Live Paystack settings out of the Beta project. Add the Beta origin to the Privy app's allowed origins.
+
+In Paystack Test mode, register `/api/paystack/webhook` on the published site and verify a sandbox purchase. The published Beta project runs the ticket worker against Base Sepolia and Paystack Test. Check that the ticket appears in My tickets after the payment, then confirm the Netlify worker logs. Configure the Web Push settings for Beta and verify delivery on supported devices.
+
+Publish [Outsyd Docs](../docs-site/README.md) from `docs-site` first. Set `OUTSYD_DOCS_URL` to its own HTTPS address and `OUTSYD_APP_URL` to the Beta HTTPS address. Set `NEXT_PUBLIC_OUTSYD_DOCS_URL` on Beta to the published Docs origin. The Beta build checks the Docs home, Getting Started guide, and Open Outsyd link before it builds. Confirm that the deployment uses the current Netlify Next.js adapter, at least `5.16.12` for the December 2026 security fixes.
+
+For real payments later, create a separate Live project with its own environment and payment callback. If the same Privy app is used, existing accounts can sign in. Test tickets and Live tickets are scoped to their own workspaces.
+
 ## Temporary live Paystack checkout on Base Sepolia
 
 Paystack processes real NGN payments for published live events. Outsyd issues their NFTs on Base Sepolia. These tickets remain on Base Sepolia after the Mainnet cutover. Direct ETH checkout is disabled during the temporary pairing.

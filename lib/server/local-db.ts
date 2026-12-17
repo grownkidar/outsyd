@@ -31,6 +31,11 @@ export function localDb() {
       unique (privy_did, tier_id)
     );
     create index if not exists test_tickets_tier on test_tickets (tier_id);
+    create table if not exists local_ticket_removals (
+      privy_did text not null,
+      ticket_id text not null,
+      primary key (privy_did,ticket_id)
+    );
     create table if not exists member_settings (
       privy_did text primary key,
       preferences text not null default '{}',

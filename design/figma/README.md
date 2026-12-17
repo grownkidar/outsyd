@@ -1,8 +1,16 @@
 # Outsyd app screens in Figma
 
+## Current Beta release reference
+
+In Figma Design, open **Plugins → Development → Import plugin from manifest** and select `design/figma/current-beta/manifest.json`. Run **Outsyd · Current Beta, Live and Docs UI**. Keep `code.js` beside the manifest. The import creates separate pages for each product and screen size.
+
+Each frame uses a lossless browser screenshot to preserve typography, spacing, colour, and artwork. The captures use fictional accounts, tickets, and checkout details. The frames are image references, and the screen index records the viewport, theme, and whether the page continues below the capture. Use the editable import below when building or moving individual design layers.
+
+## Editable design library
+
 In a Figma Design file, choose **Plugins → Development → Import plugin from manifest**, select `design/figma/manifest.json`, and run **Outsyd Current UI (Desktop and Mobile)**. The same import is available as `Outsyd-current-ui.zip`.
 
-The export contains 51 desktop and 45 mobile frames covering all 22 app routes, with 11 workflows. It includes the Docs browser confirmation, matching badges in My Tickets, Maintenance and Finance Review. The frames use the app’s current layouts with sample accounts and tickets.
+The editable export contains 51 desktop and 45 mobile frames with 11 workflows. It includes the Docs browser confirmation, matching badges in My Tickets, Maintenance and Finance Review. The frames use sample accounts and tickets.
 
 Text, vectors and card layers are editable. The plugin uses Clash Display and General Sans when Figma can load them and falls back to Inter when either font is unavailable.
 

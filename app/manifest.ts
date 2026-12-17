@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { appHomePath } from '@/lib/browser-landing';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -6,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name:'Outsyd',
     short_name:'Outsyd',
     description:'Discover music, nightlife and culture. Find events and get tickets with Outsyd.',
-    start_url:'/',
+    start_url:appHomePath,
     scope:'/',
     display:'standalone',
     orientation:'portrait-primary',

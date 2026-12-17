@@ -18,6 +18,10 @@ h1,h2,h3,.wordmark{font-family:var(--display);line-height:1.04}
 .top-inner{height:78px;display:flex;justify-content:space-between;align-items:center}
 .wordmark{min-height:44px;display:inline-flex;align-items:center}
 .wordmark img{display:block;width:156px;height:auto}
+.workspace-wordmark{display:inline-flex;align-items:center;gap:clamp(8px,1vw,14px);width:max-content;max-width:100%}
+.workspace-wordmark img{height:auto}
+.workspace-beta-label{flex:none;color:var(--accent);font-family:var(--display);font-size:clamp(.95rem,1.5vw,1.16rem);font-weight:650;line-height:1}
+.profile-beta-wordmark{display:none}
 nav{display:flex;align-items:center;gap:28px;font-weight:600;font-size:.9rem}
 .nav-discover,.plain{display:inline-flex;align-items:center;gap:8px;min-height:44px}
 .nav-discover{color:var(--lime)}
@@ -302,7 +306,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .profile-faq summary.settings-row{margin-top:0;font:inherit;cursor:pointer;list-style:none}
 .profile-faq summary::-webkit-details-marker{display:none}
 .profile-faq[open] summary svg{transform:rotate(90deg)}
-.profile-faq + .profile-mobile-support .settings-row:first-of-type{margin-top:0}
+.profile-account-actions{border-top:1px solid var(--line);padding-top:7px}
+.feedback-row{width:100%;text-align:left;border-top:1px solid var(--line)}
+.feedback-inbox-item{display:grid;gap:5px;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 0;min-width:0}
+.feedback-inbox-item:hover .feedback-inbox-summary{color:var(--text)}
+.feedback-inbox-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;font-size:.84rem;color:var(--muted)}
+.feedback-inbox-meta strong{color:var(--accent)}
+.feedback-inbox-summary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.feedback-message{white-space:pre-wrap;overflow-wrap:anywhere}
 .profile-faq-links{list-style:none;margin:0;padding:0 0 8px}
 .docs-browser-trigger{border:0;background:none;text-align:left;padding-inline:0}
 .docs-browser-trigger.settings-row{width:100%;border-top:1px solid var(--line)}
@@ -324,6 +335,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
     padding:calc(17px + env(safe-area-inset-top,0px)) max(24px,env(safe-area-inset-right,0px)) 24px max(24px,env(safe-area-inset-left,0px));
     background:linear-gradient(115deg,#09070fd9 0%,#10091a40 76%),#171019 url('/assets/nightlife.jpg') center 51%/cover}
   .sign-in-entry .entry-header .wordmark img{width:clamp(112px,33vw,144px);height:auto;filter:none}
+  .sign-in-entry .workspace-beta-label{color:var(--lime)}
+  .desktop-beta-label{display:none}
+  .profile-beta-wordmark{display:inline-flex;margin-bottom:19px}
+  .profile-page>h1:has(+ .profile-beta-wordmark){position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .sign-in-entry .entry-content{position:relative;width:100%;flex:1;margin:-22px 0 0;border-radius:24px 24px 0 0;
     padding:28px max(24px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(24px,env(safe-area-inset-left,0px));background:var(--panel)}
   .sign-in-entry .auth-inline{width:min(100%,420px);margin-inline:auto;border:0;border-radius:0;padding:0;gap:13px}
@@ -592,7 +607,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .event-share-feedback input{width:100%}
 .event-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:19px 0;padding:15px 0;border-block:1px solid var(--line)}
 .event-facts dt{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.82rem}
-.event-facts dt svg{flex:none}
+.event-facts dt svg{flex:none;color:var(--lime)}
 .event-facts dd{margin:3px 0 0;font-weight:600;font-size:.91rem;overflow-wrap:anywhere}
 .event-description h2,.event-tickets h2{font-size:clamp(1.3rem,2.2vw,1.7rem)}
 .event-description p{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px}

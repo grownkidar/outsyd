@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect,useLayoutEffect,useRef } from 'react';
+import { usePathname } from 'next/navigation';
+import { isBrowserLanding } from '@/lib/browser-landing';
 import { isHandheldScreen,usePortraitBlocked } from './mobile-screen';
 
 type LockableOrientation = ScreenOrientation & {
@@ -8,11 +10,13 @@ type LockableOrientation = ScreenOrientation & {
 };
 
 export function PortraitOrientation() {
-  const blocked = usePortraitBlocked();
+  const publicLanding = isBrowserLanding(usePathname());
+  const blocked = usePortraitBlocked() && !publicLanding;
   const dialog = useRef<HTMLDialogElement>(null);
   const message = useRef<HTMLParagraphElement>(null);
 
   useEffect(()=>{
+    if (publicLanding) return;
     const orientation = screen.orientation as LockableOrientation|undefined;
     if (!isHandheldScreen() || !orientation || typeof orientation.lock!=='function') return;
     let pending = false;
@@ -37,7 +41,7 @@ export function PortraitOrientation() {
       document.removeEventListener('visibilitychange',lock);
       document.removeEventListener('fullscreenchange',lock);
     };
-  },[]);
+  },[publicLanding]);
 
   useLayoutEffect(()=>{
     const overlay = dialog.current;

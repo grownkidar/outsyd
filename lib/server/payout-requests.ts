@@ -41,8 +41,7 @@ export async function payoutWorkspace(did:string):Promise<PayoutWorkspace> {
   return {...data,transfersEnabled:testTransfersEnabled()} as PayoutWorkspace;
 }
 
-async function supportedBanks():Promise<PayoutBank[]> {
-  requireTestMode();
+export async function supportedBanks():Promise<PayoutBank[]> {
   const query = new URLSearchParams({country:'nigeria',currency:'NGN',type:'nuban',perPage:'100',use_cursor:'true'});
   const banks = new Map<string,PayoutBank>();
   for (let page=0;page<10;page++) {
@@ -114,17 +113,17 @@ export async function requestTestPayout(did:string,id:string,destination:string,
 export async function payoutReviewQueue(did:string,status:PayoutStatus,page:number) {
   requireTestFinanceReviewer(did);
   const {data,error,count} = await db().from('test_payout_request_status')
-    .select('id,status,amount_kobo,created_at,updated_at,review_note,beneficiary_name,bank_name,last_four,reference,provider_status,can_send',{count:'exact'})
+    .select('id,promoter_did,status,amount_kobo,created_at,updated_at,review_note,beneficiary_name,bank_name,last_four,reference,provider_status,can_send',{count:'exact'})
     .eq('status',status).order('created_at',{ascending:status==='pending'}).order('id')
     .range(page*reviewPageSize,(page+1)*reviewPageSize-1);
   payoutError(error);
-  const rows = data as unknown as {id:string;status:PayoutStatus;amount_kobo:number;created_at:string;updated_at:string|null;
+  const rows = data as unknown as {id:string;promoter_did:string;status:PayoutStatus;amount_kobo:number;created_at:string;updated_at:string|null;
     review_note:string|null;beneficiary_name:string;bank_name:string;last_four:string;reference:string|null;
     provider_status:string|null;can_send:boolean}[];
   const requests:PayoutReview[] = rows.map(row=>({id:row.id,status:row.status,amountKobo:row.amount_kobo,
     createdAt:row.created_at,updatedAt:row.updated_at,reviewNote:row.review_note,reference:row.reference,
     beneficiary:row.beneficiary_name,bank:row.bank_name,lastFour:row.last_four,
-    canSend:row.can_send,providerStatus:row.provider_status}));
+    isOwnRequest:row.promoter_did===did,canSend:row.can_send,providerStatus:row.provider_status}));
   return {requests,total:count ?? 0,pageSize:reviewPageSize,transfersEnabled:testTransfersEnabled()};
 }
 
@@ -171,13 +170,13 @@ export async function handleTestTransferNotice(event:string,reference:string) {
 
 export async function manageTestTransfer(did:string,id:string,action:'send'|'check'|'retry'|'cancel') {
   requireTestFinanceReviewer(did);
-  if (!testTransfersEnabled()) throw new RequestError('Sandbox transfers are disabled in this workspace.',403);
   const database = db();
   if (action==='cancel') {
     const {data,error} = await database.rpc('outsyd_cancel_unsent_test_payout',{p_actor:did,p_id:id});
     payoutError(error);
     return {status:data as PayoutStatus};
   }
+  if (!testTransfersEnabled()) throw new RequestError('Sandbox transfers are disabled in this workspace.',403);
 
   const reference = makeTestPayoutReference(id);
   if (action==='check' || action==='retry') {

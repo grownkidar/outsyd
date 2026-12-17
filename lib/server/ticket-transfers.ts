@@ -14,9 +14,9 @@ const abi = parseAbi([
   'function transferTicket(address from,address recipient,uint256 tokenId)',
   'error InvalidTicketTransfer()',
 ]);
-type Ticket = {id:string;owner_did:string|null;owner_wallet:Address;contract_address:Address;chain_id:number;token_id:string;minted_at:string|null};
+type Ticket = {id:string;owner_did:string|null;owner_wallet:Address;contract_address:Address;chain_id:number;token_id:string;minted_at:string|null;revoked_at:string|null};
 type TransferJob = {id:string;ticket_id:string;from_wallet:Address;to_wallet:Address;tx_hash:Hex|null;tx_raw:Hex|null};
-const ticketFields = 'id,owner_did,owner_wallet,contract_address,chain_id,token_id,minted_at';
+const ticketFields = 'id,owner_did,owner_wallet,contract_address,chain_id,token_id,minted_at,revoked_at';
 
 export async function queueTransfer(did:string,ticketId:string,recipient:{kind:'wallet'|'username';value:string},message:string) {
   if (!hasHostedDatabase()) throw new RequestError('Transfers require a ticket issued by Outsyd’s hosted contract.',409);
@@ -32,6 +32,7 @@ export async function queueTransfer(did:string,ticketId:string,recipient:{kind:'
     throw new RequestError('We couldn’t find an issued ticket in your account.',404);
   }
   await linkedWallet(did,ticket.owner_wallet);
+  if (ticket.revoked_at) throw new RequestError('This ticket has been refunded.',409);
   const chain = configuredChain();
   if (chain.id !== ticket.chain_id) throw new RequestError('The issuer for this ticket’s Ethereum network is unavailable.',409);
   const client = chainClient();
@@ -83,6 +84,10 @@ export async function runTransfer() {
     const {data:row,error:readError} = await database.from('tickets').select(ticketFields).eq('id',job.ticket_id).single();
     if (readError) throw readError;
     const ticket = row as Ticket;
+    if (ticket.revoked_at && !job.tx_raw) {
+      await release(0,{status:'failed'});
+      return 'refunded';
+    }
     const address = ticket.contract_address;
     const client = chainClient();
     if (chain.id !== ticket.chain_id || await client.getChainId() !== ticket.chain_id) throw new Error('NFT chain mismatch.');

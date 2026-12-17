@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense,use,useEffect,useLayoutEffect,useMemo,useState,type FormEvent,type MouseEvent } from 'react';
 import { ChevronDown,ChevronRight,Search } from 'lucide-react';
+import { appHomePath } from '@/lib/browser-landing';
 import { collections,discoverHref,type DiscoverFilters,type Event } from '@/lib/catalog';
 import { supportEmailHref } from '@/lib/help';
 import { cityFeaturedEvents,locationKey as cityKey,matchesEventSearch,recommendedEvents,type SearchInterest } from '@/lib/event-discovery';
@@ -37,7 +38,7 @@ function homeLocation(chosen:string,profileCity:string,cities:string[]) {
     || (cities.includes('Lagos') ? 'Lagos' : cities[0]) || 'Lagos';
 }
 
-export function Storefront({catalog,promptForProfile,initialMemberLayout}:{catalog:Promise<Catalog>;promptForProfile:boolean;initialMemberLayout:boolean}) {
+export function Storefront({catalog,promptForProfile,initialMemberLayout,beta}:{catalog:Promise<Catalog>;promptForProfile:boolean;initialMemberLayout:boolean;beta:boolean}) {
   const [accountPrompt,setAccountPrompt] = useState<'sign-in'|'sign-up'|'promoters'|'profile'|'discover'|null>(promptForProfile ? 'profile' : null);
   const [homeSearch,setHomeSearch] = useState('');
   const [info,setInfo] = useState<CatalogInfo>();
@@ -77,7 +78,7 @@ export function Storefront({catalog,promptForProfile,initialMemberLayout}:{catal
   },[isHome]);
 
   function browse(page:'home'|'discover',filters:DiscoverFilters = {}) {
-    const next = page==='home' ? '/' : discoverHref(filters);
+    const next = page==='home' ? appHomePath : discoverHref(filters);
     if (window.location.pathname+window.location.search!==next) window.history.pushState(null,'',next);
     window.scrollTo({top:0,left:0,behavior:'instant'});
   }
@@ -96,9 +97,10 @@ export function Storefront({catalog,promptForProfile,initialMemberLayout}:{catal
 
   return <>
     <a className="skip" href="#main-content">Skip to content</a>
-    {isHome && <header className="desktop-top storefront-header" data-signed-in={desktopMemberLayout}><div className="storefront-header-inner">
-      <Link href="/" className="storefront-wordmark" aria-label="Outsyd home" onClick={openHome}>
+    {isHome && <header className="desktop-top storefront-header" data-signed-in={desktopMemberLayout} data-beta={beta}><div className="storefront-header-inner">
+      <Link href={appHomePath} className="storefront-wordmark" aria-label={beta ? 'Outsyd Beta home' : 'Outsyd home'} onClick={openHome}>
         <img src="/assets/outsyd-mark-dark.svg" alt="" width="142" height="36"/>
+        {beta && <span className="workspace-beta-label">Beta</span>}
       </Link>
       <form className="storefront-search" role="search" onSubmit={search}>
         <button aria-label="Search events"><Search size={19} aria-hidden="true"/></button>
@@ -183,7 +185,7 @@ export function Storefront({catalog,promptForProfile,initialMemberLayout}:{catal
     {accountPrompt && <AuthEntry key={accountPrompt} close={()=>setAccountPrompt(null)}
       mode={accountPrompt==='sign-up' || accountPrompt==='promoters' ? 'sign-up' : 'sign-in'}
       context={accountPrompt==='promoters' ? accessContext.promoters : accountPrompt==='discover' ? 'Sign in to discover events.' : undefined}
-      returnTo={accountPrompt==='discover' ? discoverHref() : accountPrompt==='promoters' || accountPrompt==='profile' ? '/'+accountPrompt : '/'}/>}
+      returnTo={accountPrompt==='discover' ? discoverHref() : accountPrompt==='promoters' || accountPrompt==='profile' ? '/'+accountPrompt : appHomePath}/>}
   </>;
 }
 
@@ -229,7 +231,7 @@ function CatalogContent({catalog,onReady,isHome,loading,homeCity,discoverCity=''
 
   const categories = [ALL,...new Set(events.map(item=>item.category))];
   const card = (item:Event)=><EventCard key={item.id} event={item} toggle={toggleSaved} homeCard={isHome}
-    from={isHome ? '/' : discoverHref(filters)} saved={Boolean(savedIds?.includes(item.id))}/>;
+    from={isHome ? appHomePath : discoverHref(filters)} saved={Boolean(savedIds?.includes(item.id))}/>;
 
   if (!isHome) {
     const {category} = filters;

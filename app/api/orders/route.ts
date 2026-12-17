@@ -13,14 +13,18 @@ import { newEntryCode } from '@/lib/server/ticket-entry';
 import { ticketChainMatchesMode } from '@/lib/ticket-chains';
 import { requireTicketRpcUrl } from '@/lib/server/ticket-rpc';
 import { limitRequest } from '@/lib/server/request-limits';
+import { financePaymentReviews } from '@/lib/server/ticket-finance';
 
 const uuid = z.uuid();
 const historyCursor = z.tuple([z.iso.datetime({offset:true}),uuid]);
 const bodySchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('reserve'), id: uuid, tier: uuid, wallet: z.string().refine((value) => isAddress(value)),
     method: z.enum(['card','bank_transfer','eth']), email: z.email().max(254).optional(), quantity: z.number().int().min(1).max(10).default(1),
+    expectedPriceKobo:z.number().int().min(5000).max(200000000).optional(),
     promo:z.string().trim().toUpperCase().regex(/^[A-Z0-9_-]{3,20}$/).optional() }),
   z.object({ action: z.literal('verify'), id: uuid, hash: z.string().regex(/^0x[0-9a-fA-F]{64}$/).optional() }),
+  z.object({ action: z.literal('claim'), id: uuid, tier: uuid, wallet: z.string().refine((value) => isAddress(value)),
+    quantity: z.number().int().min(1).max(10) }),
   z.object({ action: z.literal('test'), tier: z.string().max(32), wallet: z.string().refine((value) => isAddress(value)) }),
 ]);
 
@@ -30,6 +34,7 @@ export function GET(request: Request) {
     await requireActiveMember(did);
     const params = new URL(request.url).searchParams;
     const view = params.get('view');
+    if (view==='payments') return localTestingEnabled() ? [] : financePaymentReviews(did);
     if (view === 'entry') {
       const id = uuid.safeParse(params.get('ticket'));
       if (!id.success || localTestingEnabled()) throw new RequestError('An issued ticket is required.',400);
@@ -39,7 +44,7 @@ export function GET(request: Request) {
     if (view === 'ticket') {
       const id = uuid.safeParse(params.get('ticket'));
       if (!id.success) throw new RequestError('Choose a valid ticket.',400);
-      return memberOrders(did,[id.data]);
+      return memberOrders(did,{ids:[id.data]});
     }
     if (view === 'history' || view === 'active') {
       const cursor = params.get('before');
@@ -66,7 +71,21 @@ export function POST(request: Request) {
       return claimLocalTicket(did,input.tier,input.wallet as `0x${string}`);
     }
     if (localTestingEnabled()) throw new RequestError('Only test checkout is available.',409);
-    await limitRequest(did,input.action==='reserve' ? 'checkout' : 'payment-verify');
+    await limitRequest(did,input.action==='verify' ? 'payment-verify' : 'checkout');
+    if (input.action === 'claim') {
+      await requireCompletedProfile(did);
+      if (!checkoutAvailability().free) throw new RequestError('Ticket issuance is temporarily unavailable.',503);
+      const contract = configuredAddress('NFT_CONTRACT_ADDRESS').toLowerCase();
+      await linkedWallet(did,input.wallet);
+      const {data,error} = await db().rpc('outsyd_claim_free_tickets',{
+        p_id:input.id,p_tier:input.tier,p_did:did,p_wallet:input.wallet.toLowerCase(),p_quantity:input.quantity,
+        p_domain:paystackTestMode() ? 'test' : 'live',p_chain:configuredChain().id,p_contract:contract,
+      });
+      if (error?.code === 'PT503') throw new RequestError(error.message,503);
+      if (error?.code === 'PT409' || error?.code === 'P0001') throw new RequestError(error.message,409);
+      if (error) throw error;
+      return {id:data as string};
+    }
     if (input.action === 'reserve') {
       await requireCompletedProfile(did);
       const availability = checkoutAvailability();
@@ -97,10 +116,12 @@ export function POST(request: Request) {
         p_promo:input.promo ?? null,
         p_chain: chain.id, p_treasury: input.method === 'eth' ? configuredAddress('ETH_TREASURY_ADDRESS').toLowerCase() : null,
       };
-      const { data, error } = ticketFinanceEnabled() && input.method!=='eth'
-        ? await database.rpc('outsyd_reserve_financed_ticket_order',{...reservation,p_domain:paystackTestMode() ? 'test' : 'live'})
-        : await database.rpc('outsyd_reserve_event_checkout',reservation);
+      const {data,error} = await database.rpc('outsyd_reserve_quoted_ticket_order',{
+        ...reservation,p_domain:paystackTestMode() ? 'test' : 'live',p_finance:ticketFinanceEnabled(),
+        p_expected_price_kobo:input.expectedPriceKobo ?? null,
+      });
       if (error?.code === 'PT503') throw new RequestError(error.message,503);
+      if (error?.code === 'PT409') throw new RequestError(error.message,409);
       if (error?.code === 'P0001') throw new RequestError(error.message,409);
       if (error) throw error;
       return startOrResume(data, input.email);

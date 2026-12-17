@@ -5,7 +5,7 @@ import { normalizeUsername,usernamePattern } from '@/lib/profile';
 import { authenticate } from '@/lib/server/auth';
 import { answer,db,RequestError } from '@/lib/server/db';
 import { requireActiveMember } from '@/lib/server/member-settings';
-import { promoterEarnings } from '@/lib/server/promoter-earnings';
+import { promoterEarnings,syncPromoterPayment } from '@/lib/server/promoter-earnings';
 import { attendeeExport,changeTeam,checkInPromoterTicket,createEventActivationLink,distribute,eventActivationReport,eventForActivationLink,eventTools,promoterDashboard,requirePro,saveDiscount,savePromoterAvatar,savePromoterEvent,savePromoterProfile,saveTicketVenue } from '@/lib/server/promoter-workspace';
 import { uploadedWebp } from '@/lib/server/uploaded-image';
 import { limitRequest } from '@/lib/server/request-limits';
@@ -17,6 +17,7 @@ const actions = z.discriminatedUnion('action',[
   z.object({action:z.literal('profile'),value:promoterProfileSchema}),
   z.object({action:z.literal('remove-avatar')}),
   z.object({action:z.literal('event'),value:promoterEventSchema}),
+  z.object({action:z.literal('sync-payment'),id:uuid}),
   z.object({action:z.literal('ticket-venue'),event:uuid,venue:z.string().trim().min(2).max(300)
     .refine(value=>!/\p{Cc}/u.test(value),'Enter the venue on a single line.').nullable()}),
   z.object({action:z.literal('team'),event:uuid,username,remove:z.boolean()}),
@@ -87,11 +88,12 @@ export function POST(request:Request) {
     const parsed = actions.safeParse(await readJson(request));
     if (!parsed.success) throw new RequestError(parsed.error.issues[0]?.message ?? 'Check the form and try again.',400);
     const input = parsed.data;
-    await limitRequest(did,input.action==='check-in' ? 'check-in' : 'promoter-edit');
+    await limitRequest(did,input.action==='check-in' ? 'check-in' : input.action==='sync-payment' ? 'payout-bank' : 'promoter-edit');
     switch (input.action) {
       case 'profile': return savePromoterProfile(did,input.value);
       case 'remove-avatar': return savePromoterAvatar(did,null);
       case 'event': return savePromoterEvent(did,input.value);
+      case 'sync-payment': return syncPromoterPayment(did,input.id);
       case 'ticket-venue': await saveTicketVenue(did,input.event,input.venue); break;
       case 'team': await changeTeam(did,input.event,input.username,input.remove); break;
       case 'discount': await saveDiscount(did,input.event,input.value); break;

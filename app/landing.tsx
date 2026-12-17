@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
+import { appHomePath } from '@/lib/browser-landing';
 import { VenueIcon } from './venue-icon';
 import { eventDate,eventHref,type Event } from '@/lib/catalog';
 import { SaveEvent } from './event-card';
@@ -42,7 +43,7 @@ export function DesktopLanding({events,signedIn,savedIds,toggleSaved,browse}:Pro
       </div>
       <div className="featured-slide" aria-live={paused ? 'polite' : 'off'} role="group" aria-roledescription="slide"
         aria-label={`${index % total+1} of ${total}`}>
-        <Link className="landing-feature" href={eventHref(event.slug,undefined,1,'/')} prefetch={true} aria-label={'View event: '+event.title}>
+        <Link className="landing-feature" href={eventHref(event.slug,undefined,1,appHomePath)} prefetch={true} aria-label={'View event: '+event.title}>
           <img src={event.image_url} alt="" fetchPriority="high"/>
           {event.is_test && <span className="landing-feature-label">Test event</span>}
           <span className="landing-feature-content">

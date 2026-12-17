@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, Wallet } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { OutsydBrandIcon } from './outsyd-brand-icon';
 import { Sheet } from './sheet';
 
 export type AuthActions = {
@@ -168,7 +169,7 @@ export function AuthSheet({ close, actions, waiting, suspended, walletError, con
         clearMessages();
         setDismissedWalletError(false);
         actions?.openWallet(!signup);
-      }}><Wallet size={18} aria-hidden="true"/> Continue with Ethereum wallet</button>
+      }}><OutsydBrandIcon name="payment" size={18}/> Continue with Ethereum wallet</button>
       <div className="auth-switch">
         <span>{signup ? 'Already have an account?' : 'New to Outsyd?'}</span>
         <button type="button" className="plain auth-link" disabled={Boolean(working)} onClick={() => {

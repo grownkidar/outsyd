@@ -20,7 +20,7 @@ export function checkoutAvailability(): CheckoutAvailability {
   const compatible = Boolean(chain && ticketChainMatchesMode(chain.id,paystackTestMode(),temporary));
   const card = issuer && compatible && Boolean(paystackKey && /^sk_(test|live)_/.test(paystackKey) && process.env.APP_URL);
   return {
-    card, eth:issuer && compatible && !temporary && Boolean(process.env.ETH_TREASURY_ADDRESS),
+    card, free:issuer && compatible, eth:issuer && compatible && !temporary && Boolean(process.env.ETH_TREASURY_ADDRESS),
     liveCard:card && Boolean(paystackKey?.startsWith('sk_live_')),
     livePaystackOnSepolia:card && temporary,
   };

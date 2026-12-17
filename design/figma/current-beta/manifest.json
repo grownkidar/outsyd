@@ -1,0 +1,15 @@
+{
+  "name": "Outsyd · Current Beta, Live and Docs UI",
+  "id": "1401663445540024268",
+  "api": "1.0.0",
+  "main": "code.js",
+  "editorType": [
+    "figma"
+  ],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": [
+      "none"
+    ]
+  }
+}

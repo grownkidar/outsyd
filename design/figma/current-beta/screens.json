@@ -1,0 +1,1822 @@
+[
+  {
+    "name": "Landing",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1488,
+    "route": "/",
+    "clipped": false
+  },
+  {
+    "name": "Sign in",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/sign-in",
+    "clipped": false
+  },
+  {
+    "name": "Onboarding",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1065,
+    "route": "/onboarding",
+    "clipped": false
+  },
+  {
+    "name": "Home",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1346,
+    "route": "/app",
+    "clipped": false
+  },
+  {
+    "name": "Discover",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/app?tab=discover",
+    "clipped": false
+  },
+  {
+    "name": "Saved",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/saved",
+    "clipped": false
+  },
+  {
+    "name": "Event and checkout",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1073,
+    "route": "/events/lagos-after-dark",
+    "clipped": false
+  },
+  {
+    "name": "Public promoter profile",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/p/lagos_nights",
+    "clipped": false
+  },
+  {
+    "name": "My tickets",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/tickets",
+    "clipped": false
+  },
+  {
+    "name": "Ticket detail",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1150,
+    "route": "/tickets?ticket=00000000-0000-4000-8000-000000000300",
+    "clipped": false
+  },
+  {
+    "name": "Collectibles",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/tickets?tab=collectibles",
+    "clipped": false
+  },
+  {
+    "name": "Ticket history",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/tickets?tab=history",
+    "clipped": false
+  },
+  {
+    "name": "Wallet tickets",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/tickets/wallet",
+    "clipped": false
+  },
+  {
+    "name": "Profile",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/profile",
+    "clipped": false
+  },
+  {
+    "name": "Settings",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1374,
+    "route": "/settings",
+    "clipped": false
+  },
+  {
+    "name": "Notifications",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/notifications",
+    "clipped": false
+  },
+  {
+    "name": "Promoter workspace",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/promoters",
+    "clipped": false
+  },
+  {
+    "name": "Promoter check-in",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/promoters/check-in",
+    "clipped": false
+  },
+  {
+    "name": "Collectible fulfillment",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/fulfillment",
+    "clipped": false
+  },
+  {
+    "name": "Ticket scanner",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/scan/00000000-0000-4000-8000-000000000102",
+    "clipped": false
+  },
+  {
+    "name": "Featured events admin",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/admin/featured-events",
+    "clipped": false
+  },
+  {
+    "name": "Promoter admin",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1752,
+    "route": "/admin/promoters",
+    "clipped": false
+  },
+  {
+    "name": "Payout review",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/admin/payouts",
+    "clipped": false
+  },
+  {
+    "name": "Maintenance admin",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/admin/maintenance",
+    "clipped": false
+  },
+  {
+    "name": "Feedback admin",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/admin/feedback",
+    "clipped": false
+  },
+  {
+    "name": "Ticket monitor",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/admin/ticket-monitor",
+    "clipped": false
+  },
+  {
+    "name": "Landing",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "light",
+    "width": 1440,
+    "height": 1488,
+    "route": "/",
+    "clipped": false
+  },
+  {
+    "name": "Home",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "light",
+    "width": 1440,
+    "height": 1346,
+    "route": "/app",
+    "clipped": false
+  },
+  {
+    "name": "Discover",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "light",
+    "width": 1440,
+    "height": 1000,
+    "route": "/app?tab=discover",
+    "clipped": false
+  },
+  {
+    "name": "Event and checkout",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "light",
+    "width": 1440,
+    "height": 1073,
+    "route": "/events/lagos-after-dark",
+    "clipped": false
+  },
+  {
+    "name": "Ticket detail",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "light",
+    "width": 1440,
+    "height": 1150,
+    "route": "/tickets?ticket=00000000-0000-4000-8000-000000000300",
+    "clipped": false
+  },
+  {
+    "name": "Profile",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "light",
+    "width": 1440,
+    "height": 1000,
+    "route": "/profile",
+    "clipped": false
+  },
+  {
+    "name": "Settings",
+    "workspace": "Beta",
+    "layout": "Desktop",
+    "theme": "light",
+    "width": 1440,
+    "height": 1374,
+    "route": "/settings",
+    "clipped": false
+  },
+  {
+    "name": "Landing",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/",
+    "clipped": true
+  },
+  {
+    "name": "Sign in",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/sign-in",
+    "clipped": false
+  },
+  {
+    "name": "Onboarding",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/onboarding",
+    "clipped": true
+  },
+  {
+    "name": "Home",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/app",
+    "clipped": true
+  },
+  {
+    "name": "Discover",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/app?tab=discover",
+    "clipped": true
+  },
+  {
+    "name": "Saved",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/saved",
+    "clipped": true
+  },
+  {
+    "name": "Event and checkout",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/events/lagos-after-dark",
+    "clipped": true
+  },
+  {
+    "name": "Public promoter profile",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/p/lagos_nights",
+    "clipped": true
+  },
+  {
+    "name": "My tickets",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/tickets",
+    "clipped": false
+  },
+  {
+    "name": "Ticket detail",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/tickets?ticket=00000000-0000-4000-8000-000000000300",
+    "clipped": true
+  },
+  {
+    "name": "Collectibles",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/tickets?tab=collectibles",
+    "clipped": false
+  },
+  {
+    "name": "Ticket history",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/tickets?tab=history",
+    "clipped": false
+  },
+  {
+    "name": "Wallet tickets",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/tickets/wallet",
+    "clipped": false
+  },
+  {
+    "name": "Profile",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/profile",
+    "clipped": true
+  },
+  {
+    "name": "Settings",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/settings",
+    "clipped": true
+  },
+  {
+    "name": "Notifications",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/notifications",
+    "clipped": false
+  },
+  {
+    "name": "Promoter workspace",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/promoters",
+    "clipped": false
+  },
+  {
+    "name": "Promoter check-in",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/promoters/check-in",
+    "clipped": false
+  },
+  {
+    "name": "Collectible fulfillment",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/fulfillment",
+    "clipped": false
+  },
+  {
+    "name": "Ticket scanner",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/scan/00000000-0000-4000-8000-000000000102",
+    "clipped": false
+  },
+  {
+    "name": "Featured events admin",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/admin/featured-events",
+    "clipped": false
+  },
+  {
+    "name": "Promoter admin",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/admin/promoters",
+    "clipped": true
+  },
+  {
+    "name": "Payout review",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/admin/payouts",
+    "clipped": true
+  },
+  {
+    "name": "Maintenance admin",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/admin/maintenance",
+    "clipped": false
+  },
+  {
+    "name": "Feedback admin",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/admin/feedback",
+    "clipped": true
+  },
+  {
+    "name": "Ticket monitor",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/admin/ticket-monitor",
+    "clipped": false
+  },
+  {
+    "name": "Landing",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "light",
+    "width": 393,
+    "height": 852,
+    "route": "/",
+    "clipped": true
+  },
+  {
+    "name": "Home",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "light",
+    "width": 393,
+    "height": 852,
+    "route": "/app",
+    "clipped": true
+  },
+  {
+    "name": "Discover",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "light",
+    "width": 393,
+    "height": 852,
+    "route": "/app?tab=discover",
+    "clipped": true
+  },
+  {
+    "name": "Event and checkout",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "light",
+    "width": 393,
+    "height": 852,
+    "route": "/events/lagos-after-dark",
+    "clipped": true
+  },
+  {
+    "name": "Ticket detail",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "light",
+    "width": 393,
+    "height": 852,
+    "route": "/tickets?ticket=00000000-0000-4000-8000-000000000300",
+    "clipped": true
+  },
+  {
+    "name": "Profile",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "light",
+    "width": 393,
+    "height": 852,
+    "route": "/profile",
+    "clipped": true
+  },
+  {
+    "name": "Settings",
+    "workspace": "Beta",
+    "layout": "Mobile",
+    "theme": "light",
+    "width": 393,
+    "height": 852,
+    "route": "/settings",
+    "clipped": true
+  },
+  {
+    "name": "Landing",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1488,
+    "route": "/",
+    "clipped": false
+  },
+  {
+    "name": "Sign in",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/sign-in",
+    "clipped": false
+  },
+  {
+    "name": "Onboarding",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1065,
+    "route": "/onboarding",
+    "clipped": false
+  },
+  {
+    "name": "Home",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1346,
+    "route": "/app",
+    "clipped": false
+  },
+  {
+    "name": "Discover",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/app?tab=discover",
+    "clipped": false
+  },
+  {
+    "name": "Saved",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/saved",
+    "clipped": false
+  },
+  {
+    "name": "Event and checkout",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1073,
+    "route": "/events/lagos-after-dark",
+    "clipped": false
+  },
+  {
+    "name": "Public promoter profile",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/p/lagos_nights",
+    "clipped": false
+  },
+  {
+    "name": "My tickets",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/tickets",
+    "clipped": false
+  },
+  {
+    "name": "Ticket detail",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1150,
+    "route": "/tickets?ticket=00000000-0000-4000-8000-000000000300",
+    "clipped": false
+  },
+  {
+    "name": "Collectibles",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/tickets?tab=collectibles",
+    "clipped": false
+  },
+  {
+    "name": "Ticket history",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/tickets?tab=history",
+    "clipped": false
+  },
+  {
+    "name": "Wallet tickets",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/tickets/wallet",
+    "clipped": false
+  },
+  {
+    "name": "Profile",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/profile",
+    "clipped": false
+  },
+  {
+    "name": "Settings",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1374,
+    "route": "/settings",
+    "clipped": false
+  },
+  {
+    "name": "Notifications",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/notifications",
+    "clipped": false
+  },
+  {
+    "name": "Promoter workspace",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/promoters",
+    "clipped": false
+  },
+  {
+    "name": "Promoter check-in",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/promoters/check-in",
+    "clipped": false
+  },
+  {
+    "name": "Collectible fulfillment",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/fulfillment",
+    "clipped": false
+  },
+  {
+    "name": "Ticket scanner",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/scan/00000000-0000-4000-8000-000000000102",
+    "clipped": false
+  },
+  {
+    "name": "Featured events admin",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/admin/featured-events",
+    "clipped": false
+  },
+  {
+    "name": "Promoter admin",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1696,
+    "route": "/admin/promoters",
+    "clipped": false
+  },
+  {
+    "name": "Payout review",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/admin/payouts",
+    "clipped": false
+  },
+  {
+    "name": "Maintenance admin",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/admin/maintenance",
+    "clipped": false
+  },
+  {
+    "name": "Ticket monitor",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/admin/ticket-monitor",
+    "clipped": false
+  },
+  {
+    "name": "Landing",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "light",
+    "width": 1440,
+    "height": 1488,
+    "route": "/",
+    "clipped": false
+  },
+  {
+    "name": "Home",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "light",
+    "width": 1440,
+    "height": 1346,
+    "route": "/app",
+    "clipped": false
+  },
+  {
+    "name": "Discover",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "light",
+    "width": 1440,
+    "height": 1000,
+    "route": "/app?tab=discover",
+    "clipped": false
+  },
+  {
+    "name": "Event and checkout",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "light",
+    "width": 1440,
+    "height": 1073,
+    "route": "/events/lagos-after-dark",
+    "clipped": false
+  },
+  {
+    "name": "Ticket detail",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "light",
+    "width": 1440,
+    "height": 1150,
+    "route": "/tickets?ticket=00000000-0000-4000-8000-000000000300",
+    "clipped": false
+  },
+  {
+    "name": "Profile",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "light",
+    "width": 1440,
+    "height": 1000,
+    "route": "/profile",
+    "clipped": false
+  },
+  {
+    "name": "Settings",
+    "workspace": "Live",
+    "layout": "Desktop",
+    "theme": "light",
+    "width": 1440,
+    "height": 1374,
+    "route": "/settings",
+    "clipped": false
+  },
+  {
+    "name": "Landing",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/",
+    "clipped": true
+  },
+  {
+    "name": "Sign in",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/sign-in",
+    "clipped": false
+  },
+  {
+    "name": "Onboarding",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/onboarding",
+    "clipped": true
+  },
+  {
+    "name": "Home",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/app",
+    "clipped": true
+  },
+  {
+    "name": "Discover",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/app?tab=discover",
+    "clipped": true
+  },
+  {
+    "name": "Saved",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/saved",
+    "clipped": false
+  },
+  {
+    "name": "Event and checkout",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/events/lagos-after-dark",
+    "clipped": true
+  },
+  {
+    "name": "Public promoter profile",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/p/lagos_nights",
+    "clipped": true
+  },
+  {
+    "name": "My tickets",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/tickets",
+    "clipped": false
+  },
+  {
+    "name": "Ticket detail",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/tickets?ticket=00000000-0000-4000-8000-000000000300",
+    "clipped": true
+  },
+  {
+    "name": "Collectibles",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/tickets?tab=collectibles",
+    "clipped": false
+  },
+  {
+    "name": "Ticket history",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/tickets?tab=history",
+    "clipped": false
+  },
+  {
+    "name": "Wallet tickets",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/tickets/wallet",
+    "clipped": false
+  },
+  {
+    "name": "Profile",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/profile",
+    "clipped": false
+  },
+  {
+    "name": "Settings",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/settings",
+    "clipped": true
+  },
+  {
+    "name": "Notifications",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/notifications",
+    "clipped": false
+  },
+  {
+    "name": "Promoter workspace",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/promoters",
+    "clipped": false
+  },
+  {
+    "name": "Promoter check-in",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/promoters/check-in",
+    "clipped": false
+  },
+  {
+    "name": "Collectible fulfillment",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/fulfillment",
+    "clipped": false
+  },
+  {
+    "name": "Ticket scanner",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/scan/00000000-0000-4000-8000-000000000102",
+    "clipped": false
+  },
+  {
+    "name": "Featured events admin",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/admin/featured-events",
+    "clipped": false
+  },
+  {
+    "name": "Promoter admin",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/admin/promoters",
+    "clipped": false
+  },
+  {
+    "name": "Payout review",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/admin/payouts",
+    "clipped": true
+  },
+  {
+    "name": "Maintenance admin",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/admin/maintenance",
+    "clipped": false
+  },
+  {
+    "name": "Ticket monitor",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/admin/ticket-monitor",
+    "clipped": false
+  },
+  {
+    "name": "Landing",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "light",
+    "width": 393,
+    "height": 852,
+    "route": "/",
+    "clipped": true
+  },
+  {
+    "name": "Home",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "light",
+    "width": 393,
+    "height": 852,
+    "route": "/app",
+    "clipped": true
+  },
+  {
+    "name": "Discover",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "light",
+    "width": 393,
+    "height": 852,
+    "route": "/app?tab=discover",
+    "clipped": true
+  },
+  {
+    "name": "Event and checkout",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "light",
+    "width": 393,
+    "height": 852,
+    "route": "/events/lagos-after-dark",
+    "clipped": true
+  },
+  {
+    "name": "Ticket detail",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "light",
+    "width": 393,
+    "height": 852,
+    "route": "/tickets?ticket=00000000-0000-4000-8000-000000000300",
+    "clipped": true
+  },
+  {
+    "name": "Profile",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "light",
+    "width": 393,
+    "height": 852,
+    "route": "/profile",
+    "clipped": true
+  },
+  {
+    "name": "Settings",
+    "workspace": "Live",
+    "layout": "Mobile",
+    "theme": "light",
+    "width": 393,
+    "height": 852,
+    "route": "/settings",
+    "clipped": true
+  },
+  {
+    "name": "Overview",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1000,
+    "route": "/",
+    "clipped": false
+  },
+  {
+    "name": "Introduction",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1642,
+    "route": "/introduction",
+    "clipped": false
+  },
+  {
+    "name": "Getting Started",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 2080,
+    "route": "/getting-started",
+    "clipped": true
+  },
+  {
+    "name": "Product Experience",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1564,
+    "route": "/product-experience",
+    "clipped": false
+  },
+  {
+    "name": "Account settings",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1599,
+    "route": "/account-settings",
+    "clipped": false
+  },
+  {
+    "name": "Notifications and alerts",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1549,
+    "route": "/notifications",
+    "clipped": false
+  },
+  {
+    "name": "Beta and Live workspaces",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1628,
+    "route": "/beta-and-live",
+    "clipped": false
+  },
+  {
+    "name": "Outsyd Pro",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 2080,
+    "route": "/outsyd-pro",
+    "clipped": true
+  },
+  {
+    "name": "Create and publish an event",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 2080,
+    "route": "/publish-an-event",
+    "clipped": true
+  },
+  {
+    "name": "Image sizes for desktop and mobile",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 2080,
+    "route": "/image-size-guidelines",
+    "clipped": true
+  },
+  {
+    "name": "Ticket tiers, prices and limits",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 2080,
+    "route": "/ticket-pricing",
+    "clipped": true
+  },
+  {
+    "name": "Event tools and fulfillment",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1726,
+    "route": "/event-tools-and-fulfillment",
+    "clipped": false
+  },
+  {
+    "name": "Core Concepts",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1679,
+    "route": "/core-concepts",
+    "clipped": false
+  },
+  {
+    "name": "Payments & Ticketing",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1999,
+    "route": "/payments-and-ticketing",
+    "clipped": false
+  },
+  {
+    "name": "Ticket Ownership & Transfers",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1607,
+    "route": "/ticket-ownership-and-transfers",
+    "clipped": false
+  },
+  {
+    "name": "Event entry",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1450,
+    "route": "/event-entry",
+    "clipped": false
+  },
+  {
+    "name": "Collectibles",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1659,
+    "route": "/collectibles",
+    "clipped": false
+  },
+  {
+    "name": "Technical Overview",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1579,
+    "route": "/technical-overview",
+    "clipped": false
+  },
+  {
+    "name": "Architecture",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1568,
+    "route": "/architecture",
+    "clipped": false
+  },
+  {
+    "name": "Developer Reference",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1676,
+    "route": "/developer-reference",
+    "clipped": false
+  },
+  {
+    "name": "Trust & Safety",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1601,
+    "route": "/trust-and-safety",
+    "clipped": false
+  },
+  {
+    "name": "Privacy and account controls",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "dark",
+    "width": 1440,
+    "height": 1708,
+    "route": "/privacy-and-security",
+    "clipped": false
+  },
+  {
+    "name": "Overview",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "light",
+    "width": 1440,
+    "height": 1000,
+    "route": "/",
+    "clipped": false
+  },
+  {
+    "name": "Getting Started",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "light",
+    "width": 1440,
+    "height": 2080,
+    "route": "/getting-started",
+    "clipped": true
+  },
+  {
+    "name": "Outsyd Pro",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "light",
+    "width": 1440,
+    "height": 2080,
+    "route": "/outsyd-pro",
+    "clipped": true
+  },
+  {
+    "name": "Image sizes for desktop and mobile",
+    "workspace": "Docs",
+    "layout": "Desktop",
+    "theme": "light",
+    "width": 1440,
+    "height": 2080,
+    "route": "/image-size-guidelines",
+    "clipped": true
+  },
+  {
+    "name": "Overview",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/",
+    "clipped": true
+  },
+  {
+    "name": "Introduction",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/introduction",
+    "clipped": true
+  },
+  {
+    "name": "Getting Started",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/getting-started",
+    "clipped": true
+  },
+  {
+    "name": "Product Experience",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/product-experience",
+    "clipped": true
+  },
+  {
+    "name": "Account settings",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/account-settings",
+    "clipped": true
+  },
+  {
+    "name": "Notifications and alerts",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/notifications",
+    "clipped": true
+  },
+  {
+    "name": "Beta and Live workspaces",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/beta-and-live",
+    "clipped": true
+  },
+  {
+    "name": "Outsyd Pro",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/outsyd-pro",
+    "clipped": true
+  },
+  {
+    "name": "Create and publish an event",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/publish-an-event",
+    "clipped": true
+  },
+  {
+    "name": "Image sizes for desktop and mobile",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/image-size-guidelines",
+    "clipped": true
+  },
+  {
+    "name": "Ticket tiers, prices and limits",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/ticket-pricing",
+    "clipped": true
+  },
+  {
+    "name": "Event tools and fulfillment",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/event-tools-and-fulfillment",
+    "clipped": true
+  },
+  {
+    "name": "Core Concepts",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/core-concepts",
+    "clipped": true
+  },
+  {
+    "name": "Payments & Ticketing",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/payments-and-ticketing",
+    "clipped": true
+  },
+  {
+    "name": "Ticket Ownership & Transfers",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/ticket-ownership-and-transfers",
+    "clipped": true
+  },
+  {
+    "name": "Event entry",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/event-entry",
+    "clipped": true
+  },
+  {
+    "name": "Collectibles",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/collectibles",
+    "clipped": true
+  },
+  {
+    "name": "Technical Overview",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/technical-overview",
+    "clipped": true
+  },
+  {
+    "name": "Architecture",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/architecture",
+    "clipped": true
+  },
+  {
+    "name": "Developer Reference",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/developer-reference",
+    "clipped": true
+  },
+  {
+    "name": "Trust & Safety",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/trust-and-safety",
+    "clipped": true
+  },
+  {
+    "name": "Privacy and account controls",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "dark",
+    "width": 393,
+    "height": 852,
+    "route": "/privacy-and-security",
+    "clipped": true
+  },
+  {
+    "name": "Overview",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "light",
+    "width": 393,
+    "height": 852,
+    "route": "/",
+    "clipped": true
+  },
+  {
+    "name": "Getting Started",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "light",
+    "width": 393,
+    "height": 852,
+    "route": "/getting-started",
+    "clipped": true
+  },
+  {
+    "name": "Outsyd Pro",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "light",
+    "width": 393,
+    "height": 852,
+    "route": "/outsyd-pro",
+    "clipped": true
+  },
+  {
+    "name": "Image sizes for desktop and mobile",
+    "workspace": "Docs",
+    "layout": "Mobile",
+    "theme": "light",
+    "width": 393,
+    "height": 852,
+    "route": "/image-size-guidelines",
+    "clipped": true
+  }
+]

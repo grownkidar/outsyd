@@ -31,7 +31,8 @@ export function GET(request:Request) {
     }
     if (error) throw error;
     const active = data?.active ?? false;
-    return admin ? {active,domain} : {active};
+    if (admin) return {active,domain};
+    return active ? {active,beta:domain==='test'} : {active};
   });
 }
 

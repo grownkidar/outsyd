@@ -10,6 +10,7 @@ export const proPlans = [
       'Up to five upcoming published events',
       'Public promoter profile with a separate photo and event history',
       'Set prices and capacity for standard ticket tiers',
+      'Schedule naira price increases or sales deadlines for ticket tiers',
       'Set a limit per customer across all purchases, with one ticket per transaction',
       'Enable ratings from verified ticket buyers',
       'Secure ticket sales and payments',

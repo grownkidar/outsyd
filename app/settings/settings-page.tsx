@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect,useState } from 'react';
 import { ChevronRight, Package } from 'lucide-react';
+import { appHomePath } from '@/lib/browser-landing';
 import type { Preferences } from '@/lib/activity';
 import { useAccount } from '../account';
 import { useActivity } from '../activity';
@@ -50,7 +51,7 @@ export function SettingsPage() {
       <button className="button primary" disabled={busy} onClick={()=>save(async()=>{
         await activity.update({action:'reactivate'});
         retryProfile();
-        router.replace('/');
+        router.replace(appHomePath);
       })}>Reactivate account</button>
       <button className="button secondary danger-action" disabled={busy} onClick={()=>save(async()=>{
         await logout();

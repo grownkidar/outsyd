@@ -98,12 +98,12 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
       venue:'Event hall',city:'Lagos',category:'Music',image_url:'/assets/hero.jpg',published:true,max_tickets_per_user:1};
     const tickets = JSON.stringify([{name:'Regular',price_kobo:10000,capacity:5,eth_wei:null,active:true}]);
     const save = (did,details,id=null,tiers=tickets)=>sql.query('select outsyd_save_promoter_event($1,\'test\',$2,$3,$4) as id',[did,id,details,tiers]);
-    const register = (did,slug)=>sql.query(
-      "select outsyd_submit_organizer($1,'test',$2,'Lagos',$3)",
-      [did,slug,{name:slug,description:'An organizer description for testing.'}]);
+    const register = (did,slug,domain='test')=>sql.query(
+      "select outsyd_submit_organizer($1,$4,$2,'Lagos',$3)",
+      [did,slug,{name:slug,description:'An organizer description for testing.'},domain]);
     const review = (did,status,actor='did:privy:admin')=>sql.query(
       "select outsyd_review_organizer($1,$2,'test',$3,'Test review')",[actor,did,status]);
-    const badge = async did=>(await sql.query("select outsyd_promoter_badge($1,'test') as badge",[did])).rows[0].badge;
+    const badge = async (did,domain='test')=>(await sql.query('select outsyd_promoter_badge($1,$2) as badge',[did,domain])).rows[0].badge;
     await sql.exec('set role service_role');
     assert.equal((await reserve(basicCheckout,basic,'basic',500000)).rows[0].id,basicCheckout);
     assert.equal((await reserve(randomUUID(),basic,'basic',500000)).rows[0].id,basicCheckout);
@@ -153,10 +153,19 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
     await sql.query('update pro_premium_access_grants set skip_identity_verification=true where privy_did=$1',[free]);
     await sql.exec('set role service_role');
     assert.equal(await badge(free),'waived_basic');
+    await register(free,'free_user','live');
+    assert.equal(await badge(free,'live'),null);
     await sql.exec('reset role');
-    await sql.query('update pro_premium_access_grants set revoked_at=now() where privy_did=$1',[free]);
+    await sql.query(`insert into pro_premium_access_grants (privy_did,domain,plan,expires_at,reason,skip_identity_verification)
+      values ($1,'live','premium',now()+interval '30 days','Complimentary access for live',true)`,[free]);
+    await sql.exec('set role service_role');
+    assert.equal(await badge(free,'live'),'waived_premium');
+    assert.equal(await badge(free),'waived_basic');
+    await sql.exec('reset role');
+    await sql.query("update pro_premium_access_grants set revoked_at=now() where privy_did=$1 and domain='test'",[free]);
     await sql.exec('set role service_role');
     assert.equal(await workspacePlan(free),'free');
+    assert.equal(await badge(free,'live'),'waived_premium');
     const disclosureFor = (did,version='pro-early-access-2026-12')=>sql.query(
       'select accepted from pro_disclosure_acknowledgements where privy_did=$1 and disclosure_version=$2',[did,version]);
     const restoreDisclosure = `insert into pro_disclosure_acknowledgements (privy_did,disclosure_version,accepted)
@@ -211,7 +220,7 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
     await assert.rejects(reserveRatingTicket(staff,ratingTier.id,2),/checkout option/);
     const staffRatingOrder = await reserveRatingTicket(staff);
     assert.deepEqual((await ratingStatus(staff)).rows,[{can_rate:false,own_rating:null}]);
-    await assert.rejects(rate(basicEvent,staff,4),/Only confirmed ticket buyers/);
+    await assert.rejects(rate(basicEvent,staff,4),/Only confirmed ticket holders/);
     await settleRatingTicket(staffRatingOrder,'66501');
     await settleRatingTicket(await reserveRatingTicket(free),'66502');
     assert.deepEqual((await ratingStatus(staff,false)).rows,[]);
@@ -275,6 +284,18 @@ test('Pro entitlements follow verified payments and scope promoter actions and c
     const privateOrder = await reserveRatingTicket(staff,undisclosedTier.id);
     await settleRatingTicket(privateOrder,'66504');
     const {rows:[privateTicket]} = await sql.query('select id from tickets where order_id=$1',[privateOrder]);
+    const artwork = 'https://example.com/collectible.webp';
+    const saveCollectible = (owner,test,event,quantity,image)=>sql.query(
+      "select outsyd_save_collectible_campaign($1,$2,$3,'Outsyd collectible', $4, $5) as id",[owner,test,event,quantity,image]);
+    await assert.rejects(saveCollectible(basic,true,basicEvent,1,artwork),/requires Outsyd Pro Premium/);
+    await assert.rejects(saveCollectible(premium,false,undisclosedEvent.id,1,artwork),/requires Outsyd Pro Premium|in your workspace/);
+    await assert.rejects(saveCollectible(free,true,undisclosedEvent.id,1,artwork),/requires Outsyd Pro Premium/);
+    await assert.rejects(saveCollectible(premium,true,basicEvent,1,artwork),/in your workspace/);
+    await assert.rejects(saveCollectible(premium,true,undisclosedEvent.id,1,null),/Add an image/);
+    const {rows:[collectible]} = await saveCollectible(premium,true,undisclosedEvent.id,1,artwork);
+    assert.equal((await saveCollectible(premium,true,undisclosedEvent.id,1,null)).rows[0].id,collectible.id);
+    assert.deepEqual((await sql.query('select o.privy_did,o.status,c.image_url from collectible_offers o join collectible_campaigns c on c.id=o.campaign_id where c.id=$1',[collectible.id])).rows,
+      [{privy_did:staff,status:'pending',image_url:artwork}]);
     const ticketVenue = async (did)=>(await sql.query('select venue from outsyd_member_ticket_venues($1,$2,$3)',[did,[privateTicket.id],[]])).rows;
     assert.deepEqual(await ticketVenue(free),[]);
     assert.deepEqual(await ticketVenue(staff),[{venue:privateVenue}]);

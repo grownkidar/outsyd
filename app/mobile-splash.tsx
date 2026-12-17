@@ -1,8 +1,10 @@
+import { browserLandingPath } from '@/lib/browser-landing';
 import { ticketPaymentReference } from '@/lib/ticket-view';
 
 // Run before the first paint. A resumed document never runs this script again.
 export const initializeMobileSplash = `(() => {
-  if (location.pathname === '/tickets' || location.pathname === '/') {
+  if (location.pathname === ${JSON.stringify(browserLandingPath)}) return;
+  if (location.pathname === '/tickets') {
     const references = new URLSearchParams(location.search).getAll('reference');
     if (references.length === 1 && ${ticketPaymentReference}.test(references[0])) return;
   }

@@ -1,6 +1,7 @@
 import 'server-only';
 import { createClient } from '@supabase/supabase-js';
 import type { Event,Tier } from '@/lib/catalog';
+import { ticketTierAt } from '@/lib/ticket-sale';
 import { paystackTestMode } from './mode';
 
 export function required(name: string) {
@@ -20,7 +21,7 @@ export type Order = {
   ticket_type_id: string;
   privy_did: string;
   wallet_address: string;
-  method: 'card' | 'bank_transfer' | 'eth' | 'grant';
+  method: 'card' | 'bank_transfer' | 'eth' | 'grant' | 'free';
   price_kobo: number;
   quantity: number;
   eth_wei: string | null;
@@ -38,7 +39,7 @@ export type Order = {
 
 function publishedEvents(test = paystackTestMode()) {
   const query = db().from('events')
-    .select('id,slug,title,description,starts_at,ends_at,published_at,venue,city,category,image_url,featured,is_test,preview_only,collections,max_tickets_per_user,max_tickets_per_transaction,ticket_transfers_allowed,ratings_enabled,countdown_enabled,promoter_free_listing,promoter_did,ticket_types(id,name,price_kobo,eth_wei,active)')
+    .select('id,slug,title,description,starts_at,ends_at,published_at,venue,city,category,image_url,featured,is_test,preview_only,collections,max_tickets_per_user,max_tickets_per_transaction,ticket_transfers_allowed,ratings_enabled,countdown_enabled,promoter_free_listing,promoter_did,ticket_types(id,name,price_kobo,eth_wei,active,sales_cutoff_at,late_price_kobo)')
     .eq('published',true);
   return test ? query.or('promoter_did.is.null,is_test.eq.true') : query.eq('is_test',false);
 }
@@ -63,6 +64,7 @@ export async function catalogueEvents(rows:EventRow[]):Promise<Event[]> {
   if (ratings.error) throw ratings.error;
   for (const item of promoters.data as EventPromoter[]) links.set(item.event_id,item);
   const summaries = new Map((ratings.data as {event_id:string;average:number;votes:number}[]).map(row=>[row.event_id,row]));
+  const now = Date.now();
   return rows.flatMap(({promoter_did,...event})=>{
     const item = links.get(event.id);
     if (item?.restricted) return [];
@@ -71,7 +73,7 @@ export async function catalogueEvents(rows:EventRow[]):Promise<Event[]> {
     return {...event,promoter,communityRating:summary?.average ?? null,ratingCount:summary?.votes ?? 0,
       featured:event.featured || Boolean(item?.featured),featurePriority:event.featured ? 2 : Number(Boolean(item?.featured)),
       max_tickets_per_transaction:promoter_did && !item?.premium ? 1 : event.max_tickets_per_transaction,
-      ticket_types:event.preview_only ? [] : event.ticket_types.filter(tier=>tier.active)};
+      ticket_types:event.preview_only ? [] : event.ticket_types.filter(tier=>tier.active && ticketTierAt(tier,now)!==null)};
   });
 }
 
