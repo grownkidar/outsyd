@@ -118,8 +118,11 @@ export function DocsShell({navigation,appOrigin,children}) {
           aria-controls="docs-sidebar" aria-expanded={!navCollapsed} onClick={toggleSidebar}>
           {navCollapsed ? <PanelLeftOpen size={18} aria-hidden="true"/> : <PanelLeftClose size={18} aria-hidden="true"/>}
         </button>
-        <button ref={searchButton} className="search-trigger" type="button" aria-haspopup="dialog" aria-label="Search documentation"
-          onClick={()=>setSearchOpen(true)}><Search size={17} aria-hidden="true"/><span>Search docs</span><kbd>Ctrl / ⌘ K</kbd></button>
+        <div className="header-search">
+          <button ref={searchButton} className="search-trigger" type="button" aria-haspopup="dialog" aria-label="Search docs"
+            aria-keyshortcuts="Control+K Meta+K" onClick={()=>setSearchOpen(true)}><Search size={17} aria-hidden="true"/><span>Search docs</span></button>
+          <kbd aria-hidden="true">Ctrl / ⌘ K</kbd>
+        </div>
         <div className="header-actions">
           <ThemeToggle/>
           <a className="app-link" href={appOrigin}>Open Outsyd <ArrowUpRight size={16} aria-hidden="true"/></a>

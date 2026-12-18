@@ -31,7 +31,9 @@ h1,h2,h3,h4,p,figure{margin:0}
 .icon-button{display:inline-grid;place-items:center;flex:none;width:38px;height:38px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--muted)}
 .icon-button:hover{background:var(--surface-hover);color:var(--ink)}
 .mobile-menu{display:none}
-.search-trigger{display:flex;align-items:center;gap:10px;width:min(30vw,340px);height:37px;padding:0 10px;border:1px solid var(--line);background:var(--surface);border-radius:7px;color:var(--muted);font-size:.87rem;text-align:left;margin-inline:auto}
+.header-search{position:relative;width:min(30vw,340px);margin-inline:auto}
+.header-search>kbd{position:absolute;right:11px;top:50%;transform:translateY(-50%);pointer-events:none}
+.search-trigger{display:flex;align-items:center;gap:10px;width:100%;height:37px;padding:0 75px 0 10px;border:1px solid var(--line);background:var(--surface);border-radius:7px;color:var(--muted);font-size:.87rem;text-align:left}
 .search-trigger:hover{border-color:var(--subtle)}
 .search-trigger span{flex:1}
 kbd{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--subtle);font:500 .71rem/1.45 'General Sans',sans-serif;white-space:nowrap}
@@ -186,8 +188,9 @@ dialog::backdrop{background:#0009}
   .brand-label{padding-left:7px;font-size:.9rem}
   .brand-link .brand-wordmark{width:92px}
   .brand-link .brand-emblem{width:25px;height:25px;border-radius:6px}
-  .search-trigger{width:34px;height:34px;margin-left:auto;margin-right:0;display:grid;place-items:center;padding:0;background:transparent;border:0}
-  .search-trigger span,.search-trigger kbd,.app-link{display:none}
+  .header-search{width:34px;margin-left:auto;margin-right:0}
+  .search-trigger{height:34px;display:grid;place-items:center;padding:0;background:transparent;border:0}
+  .search-trigger span,.header-search>kbd,.app-link{display:none}
   .home-topics{grid-template-columns:1fr}
   .home-intro{padding-top:7px}
   .article-pagination{gap:8px}
