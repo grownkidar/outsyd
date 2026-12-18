@@ -48,11 +48,6 @@ export function HomeCatalogSkeleton({signedIn}:{signedIn:boolean}) {
           </div>
           <span className="save-event skeleton-fill"/>
         </div>
-        <div className="featured-controls">
-          <span className="featured-control rotation-control skeleton-fill"/>
-          <span className="featured-position skeleton-feature-position skeleton-fill"/>
-          <div className="featured-arrows"><span className="featured-control skeleton-fill"/><span className="featured-control skeleton-fill"/></div>
-        </div>
       </div>
     </div>
     <div className="home-catalog">

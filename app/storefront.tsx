@@ -264,7 +264,7 @@ function CatalogContent({catalog,onReady,isHome,loading,homeCity,discoverCity=''
       {categories.map(item=><button type="button" className={item===ALL ? 'chip selected' : 'chip'} key={item}
         onClick={()=>browse('discover',{category:item})}>{item===ALL ? 'All' : item}</button>)}
     </div>}
-    <DesktopLanding key={homeCity} events={featured} signedIn={signedIn} savedIds={savedIds} toggleSaved={toggleSaved}
+    <DesktopLanding key={homeCity} events={featured} signedIn={signedIn} visible={!loading} savedIds={savedIds} toggleSaved={toggleSaved}
       browse={()=>browse('discover',{city:homeCity})}/>
     <div className="home-catalog">
       {popularEvents.length>0 && <section className="event-shelf desktop-popular" aria-labelledby="popular-events-heading">
