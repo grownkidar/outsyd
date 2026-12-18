@@ -38,8 +38,8 @@ export function NotificationList({compact = false,close}:{compact?:boolean;close
     {!loading && !error && notifications.length === 0 && <div className="ticket-empty"><OutsydIcon size={24}/><p>You’re all caught up.</p></div>}
     <ul className="notification-list">
       {notifications.slice(0,compact ? 5 : undefined).map((notice)=>{
-        return <li key={notice.id}><Link href={notice.href} onClick={close} className="notification-item" data-kind={notice.kind} data-unread={notice.unread}>
-          <span className="activity-icon">{notice.kind==='collectible' || notice.kind==='broadcast'
+        return <li key={notice.id}><Link href={notice.href} onClick={close} className="notification-item" data-unread={notice.unread}>
+          <span className="activity-icon">{notice.kind==='collectible'
             ? <OutsydIcon size={19}/> : <OutsydBrandIcon name={icons[notice.kind]} size={19}/>}</span>
           <span><strong>{notice.title}</strong><span>{notice.detail}</span><time dateTime={notice.date}>{dateFormat.format(new Date(notice.date))}</time></span>
           {notice.unread && <i className="status-dot" aria-label="Unread"/>}
