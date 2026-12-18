@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { isBrowserLanding } from '@/lib/browser-landing';
 import { profileComplete } from '@/lib/profile';
 import { useAccount } from './account';
 import { useActivity } from './activity';
@@ -16,11 +17,12 @@ export function AppAccess({children}: {children:ReactNode}) {
   const portraitBlocked = usePortraitBlocked();
   const {ready,signedIn,profile,profileLoading,profileError} = useAccount();
   const {deactivated} = useActivity();
+  const publicLanding = isBrowserLanding(pathname);
   const signInPage = pathname === '/sign-in';
   const onboardingPage = pathname === '/onboarding';
-  const needsMobileSignIn = ready && mobile && !signInPage && !signedIn;
-  const needsSettings = signedIn && deactivated && pathname !== '/settings';
-  const needsSetup = signedIn && !deactivated && !profileLoading && !profileError && !profileComplete(profile) && !onboardingPage && !signInPage;
+  const needsMobileSignIn = !publicLanding && ready && mobile && !signInPage && !signedIn;
+  const needsSettings = !publicLanding && signedIn && deactivated && pathname !== '/settings';
+  const needsSetup = !publicLanding && signedIn && !deactivated && !profileLoading && !profileError && !profileComplete(profile) && !onboardingPage && !signInPage;
 
   useEffect(() => {
     if (!ready || portraitBlocked) return;

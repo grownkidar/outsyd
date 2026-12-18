@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { usePrivy } from '@privy-io/react-auth';
+import { useCreateWallet, usePrivy, useUser } from '@privy-io/react-auth';
+import { ensureOnboardingWallet } from '@/lib/onboarding-wallet';
 import { emptyProfile,profileComplete,type Profile } from '@/lib/profile';
 import { hasPrivy,useAccount } from '../account';
 import { PageAccess } from '../page-access';
@@ -11,7 +12,7 @@ import { ProfileDetailsForm } from '../profile/profile-details-form';
 import { withReturnPath } from '../return-path';
 import { ThemeToggle } from '../theme';
 
-export function OnboardingPage({returnTo}: {returnTo:string}) {
+export function OnboardingPage({returnTo,beta}: {returnTo:string;beta:boolean}) {
   const {ready,signedIn} = useAccount();
   const router = useRouter();
   useEffect(() => {
@@ -19,7 +20,10 @@ export function OnboardingPage({returnTo}: {returnTo:string}) {
   },[ready,signedIn,router,returnTo]);
   return <main className="entry-page onboarding-page">
     <div className="entry-header">
-      <div className="wordmark"><img src="/assets/outsyd-mark.svg" alt="Outsyd" width="156" height="36"/></div>
+      <div className="wordmark workspace-wordmark">
+        <img src="/assets/outsyd-mark.svg" alt="Outsyd" width="156" height="36"/>
+        {beta && <span className="workspace-beta-label desktop-beta-label">Beta</span>}
+      </div>
       <ThemeToggle/>
     </div>
     <div className="entry-content onboarding-content">
@@ -32,15 +36,13 @@ export function OnboardingPage({returnTo}: {returnTo:string}) {
 }
 
 function OnboardingForm({returnTo}: {returnTo:string}) {
-  const {profile,profileLoading,profileError,api,updateProfile,retryProfile} = useAccount();
+  const {accountId,profile,profileLoading,profileError,api,updateProfile,retryProfile} = useAccount();
   const {logout} = usePrivy();
   const router = useRouter();
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState('');
-  useEffect(() => {
-    if (profileComplete(profile)) router.replace(returnTo);
-  },[profile,returnTo,router]);
-  if (profileLoading || profileComplete(profile)) return <PageSkeleton variant="profile"/>;
+  if (profileLoading) return <PageSkeleton variant="profile"/>;
+  if (accountId && profileComplete(profile)) return <SignupWallet key={accountId} accountId={accountId} returnTo={returnTo}/>;
 
   async function save(value: Profile) {
     setBusy(true);
@@ -50,7 +52,6 @@ function OnboardingForm({returnTo}: {returnTo:string}) {
         method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(value),
       });
       updateProfile(result.profile);
-      router.replace(returnTo);
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Could not save your profile.');
     } finally { setBusy(false); }
@@ -66,5 +67,34 @@ function OnboardingForm({returnTo}: {returnTo:string}) {
       try { await logout(); router.replace('/sign-in'); }
       catch { setError('Could not sign out. Try again.'); }
     }}>Sign out</button>
+  </div>;
+}
+
+function SignupWallet({accountId,returnTo}:{accountId:string;returnTo:string}) {
+  const router = useRouter();
+  const {refreshUser} = useUser();
+  const {createWallet} = useCreateWallet();
+  const [attempt,setAttempt] = useState(0);
+  const [failed,setFailed] = useState(false);
+  const running = useRef<{attempt:number;request:Promise<void>}>(null);
+  const prepare = useEffectEvent(()=>ensureOnboardingWallet(accountId,refreshUser,createWallet));
+
+  useEffect(()=>{
+    if (running.current?.attempt!==attempt) running.current = {attempt,request:prepare()};
+    let active = true;
+    running.current.request.then(()=>{
+      if (active) router.replace(returnTo);
+    }).catch(()=>{
+      if (active) setFailed(true);
+    });
+    return ()=>{active = false;};
+  },[attempt,returnTo,router]);
+
+  if (!failed) return <div className="profile-panel stack" role="status">Setting up your ticket wallet…</div>;
+  return <div className="profile-panel stack">
+    <p role="alert">Your profile is saved. Wallet setup couldn’t finish.</p>
+    <button type="button" className="button primary" onClick={()=>{setFailed(false);setAttempt(value=>value+1);}}>Retry wallet setup</button>
+    <button type="button" className="button secondary" onClick={()=>router.replace(returnTo)}>Continue to Outsyd</button>
+    <p className="muted">You can also set up or link a wallet later in Profile.</p>
   </div>;
 }

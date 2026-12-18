@@ -11,9 +11,12 @@ export const isStandardTicketTier = (name:string)=>standardTicketTiers.some(tier
 const tier = z.object({
   name:z.string().trim().min(1,'Enter a ticket tier name.').max(maxTicketTierNameLength)
     .refine(name=>!/[\p{Cc}]/u.test(name),'Use a name without control characters.'),
-  price_kobo:z.number().int().min(5000).max(200000000),
+  price_kobo:z.number().int().min(0).max(200000000).refine(value=>value===0 || value>=5000,'Enter ₦0 for a free ticket or at least ₦50 for a paid ticket.'),
   capacity:z.number().int().min(1).max(100000),eth_wei:z.string().regex(/^[1-9]\d{0,29}$/).nullable(),active:z.boolean(),
-});
+  sales_cutoff_at:z.iso.datetime().nullable().optional(),late_price_kobo:z.number().int().min(5000).max(200000000).nullable().optional(),
+}).refine(value=>value.price_kobo!==0 || value.eth_wei===null,'Free tickets do not have an ETH price.')
+  .refine(value=>value.late_price_kobo==null || Boolean(value.sales_cutoff_at && value.late_price_kobo>value.price_kobo),
+  'The later price must be higher than the current price and needs a date and time.');
 const image = z.string().max(1500).refine(value=>{
   if (value==='/assets/hero.jpg') return true;
   try { const url = new URL(value); return url.protocol==='https:' && !url.username && !url.password; }
@@ -29,6 +32,12 @@ export const promoterEventSchema = z.object({
 }).refine(value=>new Set(value.ticket_types.map(item=>item.name.toLowerCase())).size===value.ticket_types.length,'Use a different name for each ticket tier.')
   .refine(value=>value.max_tickets_per_transaction===undefined || value.max_tickets_per_transaction<=value.max_tickets_per_user,
     'The limit per transaction must be at or below the limit per customer.')
+  .refine(value=>value.ticket_types.every(tier=>{
+    if (!tier.sales_cutoff_at) return true;
+    const cutoff = Date.parse(tier.sales_cutoff_at);
+    const start = Date.parse(value.starts_at);
+    return cutoff<start || (tier.late_price_kobo==null && cutoff===start);
+  }),'Set the price increase before the event starts, or the sales deadline at or before the start.')
   .refine(value=>!value.ticket_types.some(item=>item.name==='Table') || value.category.toLowerCase()==='nightlife','Table tickets are available for nightlife events.');
 
 export type PromoterEventInput = z.infer<typeof promoterEventSchema>;

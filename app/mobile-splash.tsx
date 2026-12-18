@@ -1,8 +1,10 @@
+import { browserLandingPath } from '@/lib/browser-landing';
 import { ticketPaymentReference } from '@/lib/ticket-view';
 
 // Run before the first paint. A resumed document never runs this script again.
 export const initializeMobileSplash = `(() => {
-  if (location.pathname === '/tickets' || location.pathname === '/') {
+  if (location.pathname === ${JSON.stringify(browserLandingPath)}) return;
+  if (location.pathname === '/tickets') {
     const references = new URLSearchParams(location.search).getAll('reference');
     if (references.length === 1 && ${ticketPaymentReference}.test(references[0])) return;
   }
@@ -10,26 +12,48 @@ export const initializeMobileSplash = `(() => {
   const rotatedPhone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) <= 700;
   if ((!phoneViewport && !rotatedPhone) || performance.getEntriesByType('navigation')[0]?.type === 'back_forward') return;
 
-  const root = document.documentElement;
+  let root = document.documentElement;
+  let started;
   let timer;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const duration = reduced ? 400 : 1820;
+  const observer = new MutationObserver(syncSplash);
   function finish() {
+    observer.disconnect();
     delete root.dataset.mobileLaunch;
+    root.style.removeProperty('--splash-elapsed');
     clearTimeout(timer);
     document.removeEventListener('animationend', onAnimation);
     document.removeEventListener('visibilitychange', onVisibility);
     window.removeEventListener('pagehide', finish);
   }
   function onAnimation(event) {
-    if (event.animationName === 'splash-exit') finish();
+    if (event.animationName === 'splash-exit' && performance.now() - started >= duration - 80) finish();
+  }
+  function syncSplash() {
+    const elapsed = performance.now() - started;
+    if (elapsed >= duration) return finish();
+    if (root !== document.documentElement) {
+      root = document.documentElement;
+      observer.observe(root,{attributes:true,attributeFilter:['data-mobile-launch']});
+    }
+    if (!('mobileLaunch' in root.dataset)) {
+      root.style.setProperty('--splash-elapsed', Math.round(elapsed) + 'ms');
+      root.dataset.mobileLaunch = '';
+    }
   }
   function onVisibility() {
     if (document.visibilityState !== 'visible') {
-      if ('mobileLaunch' in root.dataset) finish();
+      if (started !== undefined) finish();
       return;
     }
-    if ('mobileLaunch' in root.dataset) return;
+    if (started !== undefined) return;
+    started = performance.now();
     root.dataset.mobileLaunch = '';
-    timer = setTimeout(finish, matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 1500);
+    // A client redraw can discard the pre-render attribute while the splash is playing.
+    observer.observe(root,{attributes:true,attributeFilter:['data-mobile-launch']});
+    observer.observe(document,{childList:true});
+    timer = setTimeout(finish, duration + (reduced ? 0 : 230));
   }
   document.addEventListener('animationend', onAnimation);
   document.addEventListener('visibilitychange', onVisibility);

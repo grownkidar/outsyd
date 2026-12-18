@@ -31,19 +31,25 @@ export function confirmations() {
 export const orderData = (id: string) => ('0x4f555453' + id.replaceAll('-', '')) as Hash;
 const providerRef = (id: string) => 'outsyd-' + id;
 
-export async function requestPaystackResponse<T>(path:string,body?:object) {
+export class PaystackRequestError extends Error {
+  constructor(readonly status:number) { super('Paystack request failed ('+status+').'); }
+}
+
+export async function requestPaystackResponse<T>(path:string,body?:object,signal?:AbortSignal) {
+  const timeout = AbortSignal.timeout(9000);
   const res = await fetch('https://api.paystack.co/' + path, {
-    method: body ? 'POST' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(9000),
+    method: body ? 'POST' : 'GET', cache: 'no-store', redirect:'error', signal:signal ? AbortSignal.any([signal,timeout]) : timeout,
     headers: { Authorization: 'Bearer ' + required('PAYSTACK_SECRET_KEY'), 'Content-Type': 'application/json' },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
+  if (!res.ok) throw new PaystackRequestError(res.status);
   const result = await res.json() as { status: boolean; data: T; meta?:unknown };
-  if (!res.ok || !result.status) throw new Error('Paystack ' + path.split('/')[0] + ' failed (' + res.status + ').');
+  if (!result.status) throw new PaystackRequestError(res.status);
   return result;
 }
 
-export async function requestPaystack<T>(path:string,body?:object):Promise<T> {
-  return (await requestPaystackResponse<T>(path,body)).data;
+export async function requestPaystack<T>(path:string,body?:object,signal?:AbortSignal):Promise<T> {
+  return (await requestPaystackResponse<T>(path,body,signal)).data;
 }
 
 const paystack = <T,>(path:string,body?:object)=>requestPaystack<T>('transaction/'+path,body);

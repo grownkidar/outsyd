@@ -8,8 +8,8 @@ export function liveEventNotices(
 ):Omit<Notice,'unread'>[] {
   const paidEvents = new Set(orders.flatMap(order=>{
     const event = order.ticket_types?.events;
-    return ticketAlerts && event?.id && event.slug && order.status==='paid' && order.tickets &&
-      order.method!=='grant' && order.method!=='test' && !order.sent_transfer && !order.transfer_pending ? [event.id] : [];
+    return ticketAlerts && event?.id && event.slug && order.status==='paid' && order.tickets && !order.tickets.revoked_at &&
+      order.method!=='grant' && order.method!=='free' && order.method!=='test' && !order.sent_transfer && !order.transfer_pending ? [event.id] : [];
   }));
   const current = events.filter(event=>Boolean(event.is_test)===test && !event.preview_only &&
     Date.parse(event.starts_at)<=now && Date.parse(event.ends_at ?? '')>now);

@@ -1,4 +1,4 @@
-export type EarningsStatus = 'awaiting_settlement' | 'awaiting_processing_fee' | 'payment_review' | 'dispute_review' | 'refunded';
+export type EarningsStatus = 'awaiting_settlement' | 'awaiting_processing_fee' | 'payment_review' | 'dispute_review' | 'refunded' | 'settled' | 'legacy_sale';
 
 export type EarningsReport = {
   totals: {
@@ -31,7 +31,7 @@ export type EarningsReport = {
   pageSize: number;
 };
 
-export type EarningsResponse = { available: true; report: EarningsReport } | { available: false };
+export type EarningsResponse = { available: true; report: EarningsReport; domain?:'test'|'live' } | { available: false };
 
 const wholeNaira = new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0});
 const fractionalNaira = new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',minimumFractionDigits:2,maximumFractionDigits:2});

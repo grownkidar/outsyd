@@ -2,6 +2,7 @@ import { cache } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { appHomePath } from '@/lib/browser-landing';
 import { eventBackHref,eventDate,eventHref,eventLocationLabel,eventSlugPattern } from '@/lib/catalog';
 import { storefrontEvent } from '@/lib/server/storefront-catalog';
 import { EventDetail } from './event-detail';
@@ -58,11 +59,12 @@ export default async function EventPage({params,searchParams}:PageProps) {
   const result = await lookup(slug,Boolean(origin));
   if (!result) return <main className="wrap event-unavailable stack">
     <h1>Event temporarily unavailable</h1>
-    <Link href={backHref} className="plain">Return to {backHref.startsWith('/tickets') ? 'My tickets' : backHref === '/' ? 'Home' : 'Discover'}</Link>
+    <Link href={backHref} className="plain">Return to {backHref.startsWith('/tickets') ? 'My tickets' : backHref === appHomePath ? 'Home' : 'Discover'}</Link>
   </main>;
   if (!result.event) notFound();
   const startsAt = Date.parse(result.event.starts_at);
+  const pricingAt = Date.now();
   return <EventDetail event={result.event} availability={result.availability} demo={result.demo} backHref={backHref}
-    salesOpen={!result.event.preview_only && startsAt > Date.now()} initialTier={typeof tier === 'string' ? tier : undefined}
+    pricingAt={pricingAt} salesOpen={!result.event.preview_only && startsAt > pricingAt} initialTier={typeof tier === 'string' ? tier : undefined}
     initialQuantity={typeof quantity === 'string' && /^([1-9]|10)$/.test(quantity) ? Number(quantity) : 1}/>;
 }

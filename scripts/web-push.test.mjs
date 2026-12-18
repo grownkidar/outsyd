@@ -104,6 +104,7 @@ test('ticket and event alerts remain enabled by default and the worker displays 
   await dispatch('push',{data:{json:()=>({id:'ticket:1',title:'Your ticket is ready',href:'/tickets?ticket=1',silent:true})}});
   assert.equal(displayed[0].title,'Your ticket is ready');
   assert.equal(displayed[0].icon,'/pwa/icon-192.png');
+  assert.equal(displayed[0].badge,'/pwa/notification-badge.png');
   assert.equal(displayed[0].tag,'ticket:1');
   assert.equal(displayed[0].silent,true);
   await dispatch('notificationclick',{notification:{data:displayed[0].data,close(){}}});

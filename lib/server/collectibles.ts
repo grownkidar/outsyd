@@ -1,16 +1,48 @@
 import 'server-only';
-import { randomUUID } from 'node:crypto';
-import type { CollectibleOffer,Shipment } from '@/lib/activity';
+import { createHash,randomUUID } from 'node:crypto';
+import type { CollectibleCampaign,CollectibleOffer,Notice,Shipment } from '@/lib/activity';
+import { csvCell } from '@/lib/csv';
 import { testCollectibles,testEvent } from '@/lib/test-event';
 import { db, RequestError } from './db';
 import { localDb } from './local-db';
 import { hasHostedDatabase,localTestingEnabled,paystackTestMode } from './mode';
 import { getProfile } from './profiles';
+import { ownEvent,requirePro } from './promoter-workspace';
 
 const buyerFields = 'id,order_id,item_name,event_title,status,offered_at,responded_at';
 const promoterFields = 'id,item_name,event_title,shipping_name,shipping_address,shipping_city,responded_at';
 type Response = 'accepted' | 'rejected';
 type OfferRow = Omit<CollectibleOffer,'image_url'>;
+
+export async function eventCollectibles(did:string,event:string):Promise<CollectibleCampaign[]> {
+  await ownEvent(did,event);
+  const {data,error} = await db().from('collectible_campaigns').select('id,title,quantity,image_url')
+    .eq('event_id',event).eq('promoter_did',did).order('title');
+  if (error) throw error;
+  return data;
+}
+
+export async function saveCollectible(did:string,event:string,title:string,quantity:number,image:Buffer|null) {
+  const database = db();
+  let artwork:string|null = null;
+  if (image) {
+    const key = createHash('sha256').update(image).digest('hex');
+    const name = `collectibles/${event}/${key}.webp`;
+    const bucket = database.storage.from('outsyd-media');
+    const {error} = await bucket.upload(name,image,{contentType:'image/webp',cacheControl:'3600',upsert:true});
+    if (error) throw error;
+    artwork = bucket.getPublicUrl(name).data.publicUrl;
+  }
+  const {data,error} = await database.rpc('outsyd_save_collectible_campaign',{
+    p_did:did,p_test:paystackTestMode(),p_event:event,p_title:title,p_quantity:quantity,p_image:artwork,
+  });
+  if (error?.code==='PT403') throw new RequestError(error.message,403);
+  if (error?.code==='PT404') throw new RequestError(error.message,404);
+  if (error?.code==='P0001') throw new RequestError(error.message,409);
+  if (error?.code==='23505') throw new RequestError('That title is already set up for this event.',409);
+  if (error) throw error;
+  return {id:data};
+}
 
 function syncLocalOffers(did:string) {
   const database = localDb();
@@ -96,4 +128,32 @@ export async function promoterShipments(did:string):Promise<Shipment[]> {
     .overrideTypes<Array<Shipment & {collectible_campaigns:{promoter_did:string}}>,{merge:false}>();
   if (error) throw error;
   return data.map(({collectible_campaigns,...shipment}) => shipment);
+}
+
+export async function exportCollectibleShipments(did:string,event?:string,after?:string,cutoff=new Date().toISOString()) {
+  if (event) await ownEvent(did,event);
+  else await requirePro(did,'premium');
+  const limit = 500;
+  let query = db().from('collectible_offers').select(`${promoterFields},collectible_campaigns!inner(promoter_did,event_id,events!inner())`)
+    .eq('collectible_campaigns.promoter_did',did).eq('collectible_campaigns.events.is_test',paystackTestMode())
+    .eq('status','accepted').lte('responded_at',cutoff).order('id').limit(limit+1);
+  if (event) query = query.eq('collectible_campaigns.event_id',event);
+  if (after) query = query.gt('id',after);
+  const {data,error} = await query;
+  if (error) throw error;
+  const batch = data.slice(0,limit);
+  const rows = batch.map(item=>[item.event_title,item.item_name,item.shipping_name,item.shipping_address,item.shipping_city,item.responded_at]);
+  if (!after) rows.unshift(['Event','Collectible','Recipient name','Delivery address','City','Accepted at']);
+  return {csv:rows.map(row=>row.map(csvCell).join(',')).join('\r\n'),next:data.length>limit ? batch[batch.length-1].id : null,cutoff};
+}
+
+export async function promoterCollectibleNotices(did:string):Promise<Omit<Notice,'unread'>[]> {
+  if (!hasHostedDatabase()) return [];
+  const {data,error} = await db().from('collectible_offers')
+    .select('id,item_name,event_title,responded_at,collectible_campaigns!inner(promoter_did,events!inner())')
+    .eq('collectible_campaigns.promoter_did',did).eq('collectible_campaigns.events.is_test',paystackTestMode())
+    .eq('status','accepted').order('responded_at',{ascending:false}).limit(100);
+  if (error) throw error;
+  return data.map(offer=>({id:'collectible-accepted:'+offer.id,kind:'collectible',title:'Collectible accepted',
+    detail:offer.item_name+' · '+offer.event_title,date:offer.responded_at,href:'/fulfillment'}));
 }

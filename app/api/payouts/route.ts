@@ -4,6 +4,8 @@ import { authenticate } from '@/lib/server/auth';
 import { answer,RequestError } from '@/lib/server/db';
 import { requireActiveMember } from '@/lib/server/member-settings';
 import { payoutBanks,payoutWorkspace,requestTestPayout,verifyPayoutDestination } from '@/lib/server/payout-requests';
+import { livePayoutBanks,livePayoutWorkspace,requestLivePayout,verifyLivePayoutDestination } from '@/lib/server/live-payout-requests';
+import { paystackTestMode } from '@/lib/server/mode';
 import { readJson } from '@/lib/server/request-body';
 
 const input = z.discriminatedUnion('action',[
@@ -15,7 +17,9 @@ export function GET(request:Request) {
   return answer(async()=>{
     const did = await authenticate(request);
     await requireActiveMember(did);
-    return new URL(request.url).searchParams.get('view')==='banks' ? payoutBanks(did) : payoutWorkspace(did);
+    const banks = new URL(request.url).searchParams.get('view')==='banks';
+    return paystackTestMode() ? (banks ? payoutBanks(did) : payoutWorkspace(did))
+      : (banks ? livePayoutBanks(did) : livePayoutWorkspace(did));
   });
 }
 
@@ -26,7 +30,9 @@ export function POST(request:Request) {
     const parsed = input.safeParse(await readJson(request));
     if (!parsed.success) throw new RequestError('Check the payment request details.',400);
     const data = parsed.data;
-    return data.action==='destination' ? verifyPayoutDestination(did,data.bank,data.accountNumber)
+    if (paystackTestMode()) return data.action==='destination' ? verifyPayoutDestination(did,data.bank,data.accountNumber)
       : requestTestPayout(did,data.id,data.destination,data.amountKobo);
+    return data.action==='destination' ? verifyLivePayoutDestination(did,data.bank,data.accountNumber)
+      : requestLivePayout(did,data.id,data.destination,data.amountKobo);
   });
 }

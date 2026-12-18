@@ -43,6 +43,8 @@ async function chainSetup() {
 
 export function localOrderRows(did:string, limit:number, ids?:string[], after?:TicketHistoryCursor) {
   const rows = localDb().prepare(`select * from test_tickets where privy_did=?
+    and not exists (select 1 from local_ticket_removals removal
+      where removal.privy_did=test_tickets.privy_did and removal.ticket_id=test_tickets.id)
     and (? is null or id in (select value from json_each(?)))
     and (? is null or (created_at,id)<(?,?)) order by created_at desc,id desc limit ?`)
     .all(did,ids ? 1 : null,JSON.stringify(ids ?? []),after?.at ?? null,after?.at ?? null,after?.id ?? null,limit);
@@ -55,7 +57,7 @@ export function localOrders(did:string, ids?:string[]): TicketOrder[] {
 
 function localTicketOrder(item:LocalTicket): TicketOrder {
   return {
-    id:item.id, method:'test', status:'paid', expires_at:testEvent.starts_at, paid_at:null, checkout_url:null,
+    id:item.id, method:'test', status:'paid', paid_at:null,
     wallet_address:item.wallet_address,
     ticket_types: {name:testEvent.ticket_types.find((tier) => tier.id === item.tier_id)?.name ?? 'Regular', events:testEvent},
     tickets:{chain_id:foundry.id,contract_address:item.contract_address,token_id:item.token_id,mint_hash:item.mint_hash,minted_at:item.minted_at},

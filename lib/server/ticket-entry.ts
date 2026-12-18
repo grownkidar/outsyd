@@ -17,11 +17,12 @@ const signature = (value:string) => createHmac('sha256',secret()).update(value).
 
 export async function newEntryCode(did:string,id:string) {
   const {data,error} = await db().from('tickets')
-    .select(`id,owner_did,owner_wallet,minted_at,promoter_checkins(checked_in_at),ticket_transfers(id,status,confirmed_at),${ticketWorkspaceJoin}`)
+    .select(`id,owner_did,owner_wallet,minted_at,revoked_at,promoter_checkins(checked_in_at),ticket_transfers(id,status,confirmed_at),${ticketWorkspaceJoin}`)
     .eq('id',id).eq('orders.ticket_types.events.is_test',paystackTestMode()).maybeSingle();
   if (error) throw error;
   if (!data?.minted_at || (data.owner_did && data.owner_did!==did)) throw new RequestError('This ticket is unavailable.',404);
   if (!data.owner_did) await linkedWallet(did,data.owner_wallet);
+  if (data.revoked_at) throw new RequestError('This ticket has been refunded.',409);
   if ((data.promoter_checkins as unknown as {checked_in_at:string}|null)?.checked_in_at) {
     throw new RequestError('This ticket is already activated.',409);
   }

@@ -3,6 +3,7 @@
 import { createContext,useContext,useEffect,useRef,useState,type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { ChevronRight } from 'lucide-react';
+import { appHomePath } from '@/lib/browser-landing';
 import { profileComplete } from '@/lib/profile';
 import { useAccount } from './account';
 import { useActivity } from './activity';
@@ -181,7 +182,7 @@ export function DeviceNotifications({children}:{children:ReactNode}) {
     ? 'Add Outsyd to your Home Screen, then open it and enable device notifications there.'
     : !permission ? 'Device notifications are unavailable in this browser.' : '';
   const showPrompt = available && (permission==='default' || Boolean(error)) && eligible && !loading &&
-    (pathname==='/' || pathname==='/profile') && deferred!==accountId && !getChoice(choiceKey);
+    (pathname===appHomePath || pathname==='/profile') && deferred!==accountId && !getChoice(choiceKey);
 
   return <DeviceContext.Provider value={{deviceId,busy,available,message,error,toggle:()=>void toggle(),remove}}>
     {children}

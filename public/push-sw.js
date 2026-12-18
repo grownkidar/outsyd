@@ -5,7 +5,7 @@ self.addEventListener('push',event=>{
   const target = safeTarget(notice.href);
   event.waitUntil(self.registration.showNotification(notice.title,{
     body:typeof notice.body==='string' ? notice.body : '',
-    icon:'/pwa/icon-192.png',tag:notice.id,data:{href:target.href},
+    icon:'/pwa/icon-192.png',badge:'/pwa/notification-badge.png',tag:notice.id,data:{href:target.href},
     ...(notice.silent===true && {silent:true}),
   }));
 });

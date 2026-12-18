@@ -3,8 +3,9 @@
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useCreateWallet, useLinkAccount, usePrivy } from '@privy-io/react-auth';
-import { Camera, ChevronDown, ChevronRight, Mail, Pencil, Settings, Wallet } from 'lucide-react';
+import { Camera, ChevronDown, ChevronRight, Mail, Pencil, Settings } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { appHomePath } from '@/lib/browser-landing';
 import { type Profile } from '@/lib/profile';
 import { helpTopics } from '@/lib/help';
 import { useAccount } from '../account';
@@ -15,14 +16,21 @@ import { ProfileSupportLinks } from '../support-links';
 import { DocsBrowserLink } from '../docs-browser';
 import { ProfileDetailsForm } from './profile-details-form';
 import { OutsydIcon } from '../outsyd-icon';
+import { OutsydBrandIcon } from '../outsyd-brand-icon';
 import { PageSkeleton } from '../page-skeleton';
 import { Sheet } from '../sheet';
 import { ProBadge } from '../pro-badge';
+import { BetaFeedbackRow } from './beta-feedback-row';
 import type { ProBilling } from '@/lib/pro-plans';
 
-export function ProfilePage() {
+export function ProfilePage({beta}:{beta:boolean}) {
   return <WorkspacePage page="profile" title="Profile">
-    <PageAccess page="profile"><SignedProfile/></PageAccess>
+    {beta && <div className="workspace-wordmark profile-beta-wordmark">
+      <img src="/assets/outsyd-mark.svg" alt="Outsyd" className="rail-mark-light" width="156" height="36"/>
+      <img src="/assets/outsyd-mark-dark.svg" alt="Outsyd" className="rail-mark-dark" width="156" height="36"/>
+      <span className="workspace-beta-label">Beta</span>
+    </div>}
+    <PageAccess page="profile"><SignedProfile beta={beta}/></PageAccess>
   </WorkspacePage>;
 }
 
@@ -108,7 +116,7 @@ function OutsydProRow({state}:{state?:ProStatus}) {
   </>;
 }
 
-function SignedProfile() {
+function SignedProfile({beta}:{beta:boolean}) {
   const {user,logout} = usePrivy();
   const pro = useProfileProStatus();
   const {profile,profileLoading,profileError,api,updateProfile,retryProfile} = useAccount();
@@ -221,7 +229,7 @@ function SignedProfile() {
       {!email && <button type="button" className="button secondary" disabled={Boolean(busy)} onClick={() => {
         setBusy('link'); setError(''); setStatus(''); linkEmail();
       }}>Add email</button>}
-      <div className="account-method"><Wallet size={19} aria-hidden="true"/><div><strong>Ethereum wallets</strong>
+      <div className="account-method"><OutsydBrandIcon name="payment" size={19}/><div><strong>Ethereum wallets</strong>
         {linked.length ? linked.map((address) => <p key={address}>{address.slice(0,6)}…{address.slice(-4)}</p>) : <p>No linked wallets</p>}
       </div></div>
       <button type="button" className="button secondary" disabled={Boolean(busy)} onClick={() => {
@@ -232,15 +240,18 @@ function SignedProfile() {
         {busy === 'wallet' ? 'Setting up…' : 'Set up ticket wallet'}</button>}
       <Link className="settings-row" href="/settings"><span><Settings size={18} aria-hidden="true"/> Settings</span><ChevronRight size={17} aria-hidden="true"/></Link>
       <OutsydProRow state={pro}/>
+      {beta && <BetaFeedbackRow/>}
+      <ProfileSupportLinks/>
       <details className="profile-faq">
         <summary className="settings-row">FAQ <ChevronRight size={17} aria-hidden="true"/></summary>
         <ul className="profile-faq-links">
-          {helpTopics.map(({id,question,href})=><li key={id}><DocsBrowserLink href={href}>{question}</DocsBrowserLink></li>)}
+          {helpTopics.map(({id,question,path})=><li key={id}><DocsBrowserLink path={path}>{question}</DocsBrowserLink></li>)}
         </ul>
       </details>
-      <ProfileSupportLinks/>
-      <button type="button" className="plain danger-action" disabled={Boolean(busy)} onClick={() =>
-        void perform('logout',async () => { await logout(); router.replace('/'); })}>Sign out</button>
+      <div className="profile-account-actions">
+        <button type="button" className="plain danger-action" disabled={Boolean(busy)} onClick={() =>
+          void perform('logout',async () => { await logout(); router.replace(appHomePath); })}>Sign out</button>
+      </div>
     </aside>
   </div>;
 }

@@ -3,7 +3,7 @@ import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 
 const hook = registerHooks({resolve(specifier,context,next){
-  if (context.parentURL?.includes('/lib/') && ['./catalog','./event-discovery','./ticket-view'].includes(specifier)) {
+  if (context.parentURL?.includes('/lib/') && ['./browser-landing','./catalog','./event-discovery','./ticket-view'].includes(specifier)) {
     return next(new URL(specifier+'.ts',context.parentURL).href,context);
   }
   return next(specifier,context);

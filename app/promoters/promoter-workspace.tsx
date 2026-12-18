@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect,useRef,useState,type FormEvent } from 'react';
+import { useEffect,useLayoutEffect,useRef,useState,type FormEvent } from 'react';
 import Link from 'next/link';
-import { CalendarDays,Camera,Plus,ScanLine } from 'lucide-react';
+import { Camera,ChevronDown,Plus } from 'lucide-react';
 import { formatEther,parseEther } from 'viem';
 import { eventDate,eventHref,money,promoterProfileHref } from '@/lib/catalog';
 import { supportEmailHref } from '@/lib/help';
@@ -12,6 +12,7 @@ import type { Organizer } from '@/lib/organizer';
 import { freeProPlan,freeTicketLimitKobo,proPlans,type ProAccess } from '@/lib/pro-plans';
 import { useAccount } from '../account';
 import { Avatar } from '../avatar';
+import { OutsydBrandIcon } from '../outsyd-brand-icon';
 import { PageSkeleton } from '../page-skeleton';
 import { QuantityStepper } from '../quantity-stepper';
 import { PremiumEventTools } from './premium-event-tools';
@@ -73,11 +74,17 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
           throw new Error('Use the preset button to add '+name+'. Choose a different name for your custom tier.');
         }
         const {price_kobo,capacity,active} = row;
+        if (price_kobo>0 && price_kobo<5000) throw new Error('Enter ₦0 for a free ticket or at least ₦50 for a paid ticket.');
         if (row.custom && !premium) return {name,price_kobo,capacity,active:!free && active,eth_wei:row.eth_wei};
-        const price = free ? '' : value('eth-'+row.key).trim();
+        const price = free || price_kobo===0 ? '' : value('eth-'+row.key).trim();
         const wei = price ? parseEther(price) : null;
         if (wei!==null && wei<=0n) throw new Error('Enter a positive ETH price or leave it blank.');
-        return {name,price_kobo,capacity,active,eth_wei:wei?.toString() ?? null};
+        const cutoff = value('cutoff-'+row.key);
+        const later = value('late-price-'+row.key);
+        return {name,price_kobo,capacity,active,eth_wei:wei?.toString() ?? null,...(!free && {
+          sales_cutoff_at:cutoff ? lagosTime(cutoff) : null,
+          late_price_kobo:later ? Math.round(Number(later)*100) : null,
+        })};
       });
       if (ticketTypes.some(tier=>!tier.name)) throw new Error('Enter a name for each custom ticket tier.');
       if (new Set(ticketTypes.map(tier=>tier.name.toLowerCase())).size!==ticketTypes.length) {
@@ -133,6 +140,7 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
         <label className="choice"><input name="featured" type="checkbox" defaultChecked={event?.promoter_featured}/> Include in featured discovery</label>
       </>}
       <fieldset className="pro-wide pro-tiers"><legend>Ticket tiers</legend>
+        <p className="muted">Enter ₦0 for a free ticket or at least ₦50 for a paid ticket.</p>
         {free && <p className="muted">Each ticket can cost up to {money(freeTicketLimitKobo)}.</p>}
         {rows.map(row=>{
           const readOnly = row.custom && !premium;
@@ -148,15 +156,25 @@ function EventEditor({event,premium,free,onSubmit,cancel}:{event:PromoterEvent|n
               {removable && <button type="button" className="plain danger-action pro-tier-remove" aria-label={'Remove '+(row.name || 'custom')+' ticket tier'} disabled={busy}
                 onClick={()=>setRows(items=>items.filter(item=>item.key!==row.key))}>Remove</button>}
             </div>
-            <label className="field">Price (₦)<input min={50} max={free ? freeTicketLimitKobo/100 : 2000000} step="0.01" type="number" required readOnly={readOnly} value={row.price_kobo/100}
+            <label className="field">Price (₦)<input min={0} max={free ? freeTicketLimitKobo/100 : 2000000} step="0.01" type="number" required readOnly={readOnly} value={row.price_kobo/100}
               onChange={e=>updateTier(row.key,{price_kobo:Math.round(Number(e.target.value)*100)})}/></label>
             <label className="field">Total quantity<input min={1} max={100000} type="number" required readOnly={readOnly} value={row.capacity}
               onChange={e=>updateTier(row.key,{capacity:Number(e.target.value)})}/></label>
             {!free && <label className="field">ETH price<input name={'eth-'+row.key} inputMode="decimal" placeholder="Optional" readOnly={readOnly}
-              pattern="[0-9]+([.][0-9]{1,18})?" defaultValue={row.eth_wei ? formatEther(BigInt(row.eth_wei)) : undefined}/></label>}
+              disabled={row.price_kobo===0} pattern="[0-9]+([.][0-9]{1,18})?" defaultValue={row.eth_wei ? formatEther(BigInt(row.eth_wei)) : undefined}/></label>}
             <label className="choice"><input type="checkbox" checked={!(readOnly && free) && row.active}
               disabled={readOnly && (free || !event?.ticket_types.some(tier=>tier.id===row.key && tier.active))}
               onChange={e=>updateTier(row.key,{active:e.target.checked})}/> On sale</label>
+            {!free && !readOnly && <details className="pro-tier-schedule pro-wide" open={Boolean(row.sales_cutoff_at) || undefined}>
+              <summary>Schedule price or sales deadline</summary>
+              <div className="pro-form">
+                <label className="field">Change date and time (WAT)<input type="datetime-local" name={'cutoff-'+row.key}
+                  defaultValue={lagosInput(row.sales_cutoff_at)}/></label>
+                <label className="field">Price after this time (₦)<input type="number" name={'late-price-'+row.key} min={50} max={2000000}
+                  step="0.01" placeholder="Optional" defaultValue={row.late_price_kobo==null ? undefined : row.late_price_kobo/100}/></label>
+                <p className="muted pro-wide">Leave the later price blank to close sales for this tier at the scheduled time.</p>
+              </div>
+            </details>}
           </div>;
         })}
         {hasRoom && (nextTier || premium) && <div className="pro-actions">
@@ -238,6 +256,7 @@ export function PromoterWorkspace({access,test,showProfile,showEarnings,payoutPr
   const [revision,setRevision] = useState(0);
   const [selectedTools,setSelectedTools] = useState<string>();
   const editor = useRef<HTMLDivElement>(null);
+  const openToolsButton = useRef<HTMLButtonElement>(null);
   const premium = access.plan==='premium';
   const free = access.plan==='free';
   const plan = free ? freeProPlan : proPlans.find(plan=>plan.id===access.plan);
@@ -255,9 +274,15 @@ export function PromoterWorkspace({access,test,showProfile,showEarnings,payoutPr
     return ()=>controller.abort();
   },[accountId,api,page,revision,viewingEarnings]);
   useEffect(()=>{if (editing!==undefined) editor.current?.scrollIntoView({block:'nearest'});},[editing]);
+  useLayoutEffect(()=>{
+    if (selectedTools) openToolsButton.current?.scrollIntoView({block:'nearest',behavior:'instant'});
+  },[selectedTools]);
   const reload = ()=>setRevision(value=>value+1);
+  function changePage(offset:number) {
+    setSelectedTools(undefined);
+    setPage(value=>value+offset);
+  }
   const totals = data?.metrics.reduce((sum,row)=>({revenue:sum.revenue+Number(row.revenue),sold:sum.sold+Number(row.sold),checkedIn:sum.checkedIn+Number(row.checked_in)}),{revenue:0,sold:0,checkedIn:0});
-  const toolsEvent = premium ? data?.events.find(item=>item.id===selectedTools) : undefined;
   return <div className="promoter-workspace">
     <header className="pro-workspace-header">
       <div><p className="pro-plan-status">{plan?.name}</p><h2>Promoter workspace</h2>
@@ -283,7 +308,7 @@ export function PromoterWorkspace({access,test,showProfile,showEarnings,payoutPr
     {!free && data && tab==='profile' && <PublicProfile profile={data.profile} registration={data.registrationDetails} reload={reload}
       save={async value=>{await action({action:'profile',value});reload();}}/>}
     {!free && data && totals && (tab==='events' || tab==='analytics') && <div className="pro-overview">
-      <div><span>Tickets sold</span><strong>{totals.sold.toLocaleString()}</strong></div>
+      <div><span>Tickets booked</span><strong>{totals.sold.toLocaleString()}</strong></div>
       <div><span>NGN sales</span><strong>{money(totals.revenue)}</strong></div>
       <div><span>Tickets activated</span><strong>{totals.checkedIn.toLocaleString()}</strong></div>
     </div>}
@@ -301,29 +326,39 @@ export function PromoterWorkspace({access,test,showProfile,showEarnings,payoutPr
         </div>
         {free && <p className="muted">Create and publish events with tickets up to {money(freeTicketLimitKobo)}.</p>}
         {!free && !premium && <p className="muted">Basic includes up to five upcoming published events and one ticket per transaction.</p>}
-        {data.events.length===0 && <div className="pro-empty"><CalendarDays size={24}/><p>No events yet.</p></div>}
+        {data.events.length===0 && <div className="pro-empty"><OutsydBrandIcon name="event" size={24}/><p>No events yet.</p></div>}
         <div className="pro-event-list">{data.events.map(item=>{
           const metric = data.metrics.find(row=>row.event_id===item.id);
-          return <article className="pro-event-row" key={item.id}>
-            <img src={item.image_url} alt="" width={80} height={64}/>
-            <div><h3>{item.title}</h3>
-              <p className="muted">{eventDate(item.starts_at)} · {item.city} · {item.published ? 'Published' : 'Draft'}</p>
-              {!free && <p className="muted">{metric?.sold ?? 0} sold · {metric?.checked_in ?? 0} activated</p>}</div>
-            <div className="pro-actions">
-              {(!free || !item.published || item.promoter_free_listing) && <button className="plain" onClick={()=>setEditing(item)}>Edit</button>}
-              {item.published && <Link className="plain" href={eventHref(item.slug)}>Event link</Link>}
-              {!free && <Link className="plain" href={'/promoters/check-in?event='+item.id}><ScanLine size={17} aria-hidden="true"/> Activate tickets</Link>}
-              {premium && <button className="plain" aria-expanded={selectedTools===item.id} onClick={()=>setSelectedTools(selectedTools===item.id ? undefined : item.id)}>Event tools</button>}
+          const toolsOpen = selectedTools===item.id;
+          const toolsId = 'event-tools-'+item.id;
+          return <article key={item.id}>
+            <div className="pro-event-row">
+              <img src={item.image_url} alt="" width={80} height={64}/>
+              <div><h3>{item.title}</h3>
+                <p className="muted">{eventDate(item.starts_at)} · {item.city} · {item.published ? 'Published' : 'Draft'}</p>
+                {!free && <p className="muted">{metric?.sold ?? 0} booked · {metric?.checked_in ?? 0} activated</p>}</div>
+              <div className="pro-actions">
+                {(!free || !item.published || item.promoter_free_listing) && <button className="plain" onClick={()=>setEditing(item)}>Edit</button>}
+                {item.published && <Link className="plain" href={eventHref(item.slug)}>Event link</Link>}
+                {!free && <Link className="plain" href={'/promoters/check-in?event='+item.id}><OutsydBrandIcon name="access" size={17}/> Activate tickets</Link>}
+                {premium && <button type="button" className="plain event-tools-toggle" ref={toolsOpen ? openToolsButton : undefined}
+                  aria-label={'Event tools for '+item.title} aria-expanded={toolsOpen} aria-controls={toolsId}
+                  onClick={()=>setSelectedTools(toolsOpen ? undefined : item.id)}>
+                  Event tools <ChevronDown size={16} aria-hidden="true"/>
+                </button>}
+              </div>
             </div>
+            {premium && <div id={toolsId} hidden={!toolsOpen}>
+              {toolsOpen && <PremiumEventTools event={item} action={action} onChange={reload}/>}
+            </div>}
           </article>;
         })}</div>
         {data.total>20 && <div className="pro-actions">
-          <button className="button secondary" disabled={page===0} onClick={()=>setPage(value=>value-1)}>Previous</button>
+          <button className="button secondary" disabled={page===0} onClick={()=>changePage(-1)}>Previous</button>
           <span>Page {page+1} of {Math.ceil(data.total/20)}</span>
-          <button className="button secondary" disabled={(page+1)*20>=data.total} onClick={()=>setPage(value=>value+1)}>Next</button>
+          <button className="button secondary" disabled={(page+1)*20>=data.total} onClick={()=>changePage(1)}>Next</button>
         </div>}
       </section>
-      {toolsEvent && <PremiumEventTools key={toolsEvent.id} event={toolsEvent} action={action} onChange={reload}/>}
     </>}
     {data && premium && tab==='analytics' && <section className="profile-panel pro-panel">
       <h2>Ticket sales by event</h2>
@@ -331,16 +366,16 @@ export function PromoterWorkspace({access,test,showProfile,showEarnings,payoutPr
       {data.events.map(item=><div className="pro-analytics" key={item.id}>
         <h3>{item.title}</h3>
         <div className="pro-table"><table>
-          <thead><tr><th>Tier</th><th>Capacity</th><th>Sold</th><th>Distributed</th><th>NGN sales</th></tr></thead>
+          <thead><tr><th>Tier</th><th>Capacity</th><th>Booked</th><th>Distributed</th><th>NGN sales</th></tr></thead>
           <tbody>{data.metrics.find(row=>row.event_id===item.id)?.tiers.map(tier=><tr key={tier.name}>
             <th scope="row">{tier.name}</th><td>{tier.capacity}</td><td>{tier.sold}</td><td>{tier.distributed}</td><td>{money(Number(tier.revenue))}</td>
           </tr>)}</tbody>
         </table></div>
       </div>)}
       {data.total>20 && <div className="pro-actions">
-        <button className="button secondary" disabled={page===0} onClick={()=>setPage(value=>value-1)}>Previous</button>
+        <button className="button secondary" disabled={page===0} onClick={()=>changePage(-1)}>Previous</button>
         <span>Page {page+1} of {Math.ceil(data.total/20)}</span>
-        <button className="button secondary" disabled={(page+1)*20>=data.total} onClick={()=>setPage(value=>value+1)}>Next</button>
+        <button className="button secondary" disabled={(page+1)*20>=data.total} onClick={()=>changePage(1)}>Next</button>
       </div>}
     </section>}
   </div>;

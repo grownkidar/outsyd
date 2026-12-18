@@ -16,15 +16,13 @@ export type TicketOrder = {
   sent_transfer?: {ticket_id:string;confirmed_at:string;tx_hash:string|null};
   unseen_receipt?: string;
   private_venue?: string;
-  method: 'card' | 'bank_transfer' | 'eth' | 'test' | 'grant';
+  method: 'card' | 'bank_transfer' | 'eth' | 'test' | 'grant' | 'free';
   status: 'pending' | 'paid' | 'payment_review';
-  expires_at: string;
   paid_at: string | null;
-  checkout_url: string | null;
   wallet_address: string;
   ticket_types?: {name: string; events?: {id?: string; slug?: string; title: string; starts_at: string; ends_at?: string | null; venue: string; city: string; image_url: string;
     ticket_transfers_allowed?: boolean; countdown_enabled?: boolean}};
-  tickets: {chain_id: number; contract_address: string; token_id: string; mint_hash: string | null; minted_at: string | null} | null;
+  tickets: {chain_id: number; contract_address: string; token_id: string; mint_hash: string | null; minted_at: string | null; revoked_at?:string|null} | null;
 };
 
 export type TicketHistoryCursor = {at:string;id:string};
@@ -32,33 +30,32 @@ export type TicketHistoryPage = {orders:TicketOrder[];nextCursor:string|null};
 
 export function ticketCountdownStart(order: TicketOrder) {
   const event = order.ticket_types?.events;
-  if (event?.countdown_enabled && order.status === 'paid' && order.tickets && !order.sent_transfer && !order.activated_at &&
+  if (event?.countdown_enabled && order.status === 'paid' && order.tickets && !order.tickets.revoked_at && !order.sent_transfer && !order.activated_at &&
     order.method !== 'grant' && order.method !== 'test') return event.starts_at;
 }
 
 export function ticketMatches(order: TicketOrder, tab: TicketTab, now = Date.now()) {
-  if (tab === 'history') return true;
-  if (tab === 'collectibles' || order.sent_transfer) return false;
+  if (order.status !== 'paid') return false;
+  const completed = Boolean(order.activated_at || order.sent_transfer);
+  if (tab === 'history') return completed;
+  if (tab === 'collectibles' || completed || !order.tickets || order.tickets.revoked_at) return false;
   const event = order.ticket_types?.events;
-  const inHistory = order.status === 'payment_review'
-    || (order.status === 'pending' && Date.parse(order.expires_at) <= now)
-    || Boolean(event && Date.parse(event.ends_at ?? event.starts_at) <= now);
-  return !inHistory;
+  return !event || Date.parse(event.ends_at ?? event.starts_at) > now;
 }
 
 export function receivedTicketId(order: TicketOrder, now = Date.now()) {
-  if (order.status !== 'paid' || !order.tickets?.minted_at || order.activated_at || !ticketMatches(order,'tickets',now)) return;
+  if (!order.tickets?.minted_at || !ticketMatches(order,'tickets',now)) return;
   return order.received_transfer?.id ?? (order.method === 'grant' ? order.id : undefined);
 }
 
 export function ticketStatus(order: TicketOrder) {
+  if (order.tickets?.revoked_at) return 'Refunded';
   if (order.sent_transfer) return 'Transferred';
   if (order.activated_at) return 'Activated';
   if (order.transfer_pending) return 'Transfer pending';
   if (order.tickets?.minted_at) return 'Owned';
   if (order.status === 'payment_review') return 'Payment under review';
-  if (order.status === 'paid') return 'NFT issuance pending';
-  return Date.parse(order.expires_at) <= Date.now() ? 'Reservation ended' : 'Awaiting payment';
+  return order.status === 'paid' ? 'NFT issuance pending' : 'Payment processing';
 }
 
 const ticketIdPart = '[a-f\\d]{8}(?:-[a-f\\d]{4}){3}-[a-f\\d]{12}';

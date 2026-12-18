@@ -18,6 +18,12 @@ export function localDb() {
       details text not null,
       avatar text
     );
+    create table if not exists profile_home_tours (
+      privy_did text primary key references profiles(privy_did),
+      seen integer not null default 0
+    );
+    create trigger if not exists enroll_profile_home_tour after insert on profiles
+      begin insert into profile_home_tours (privy_did) values (new.privy_did); end;
     create table if not exists test_tickets (
       id text primary key,
       privy_did text not null references profiles(privy_did),
@@ -31,6 +37,11 @@ export function localDb() {
       unique (privy_did, tier_id)
     );
     create index if not exists test_tickets_tier on test_tickets (tier_id);
+    create table if not exists local_ticket_removals (
+      privy_did text not null,
+      ticket_id text not null,
+      primary key (privy_did,ticket_id)
+    );
     create table if not exists member_settings (
       privy_did text primary key,
       preferences text not null default '{}',

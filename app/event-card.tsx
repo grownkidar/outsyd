@@ -1,13 +1,15 @@
 import Link from 'next/link';
-import { ArrowUpRight, Bookmark } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
+import { OutsydNavigationIcon } from './outsyd-navigation-icon';
 import { VenueIcon } from './venue-icon';
 import { useState } from 'react';
-import { eventDate, eventHref, eventLocationLabel, money, type Event } from '@/lib/catalog';
+import { eventDate, eventHref, eventLocationLabel, ticketPrice, type Event } from '@/lib/catalog';
+import { ticketTierAt } from '@/lib/ticket-sale';
 
 export function SaveEvent({ event, saved, toggle }: { event: Event; saved: boolean; toggle: (id: string) => void }) {
   return <button type="button" className="save-event" aria-label={(saved ? 'Remove saved event ' : 'Save event ') + event.title}
     aria-pressed={saved} onClick={() => toggle(event.id)}>
-    <Bookmark size={20} fill={saved ? 'currentColor' : 'none'} aria-hidden="true"/>
+    <OutsydNavigationIcon name="saved"/>
   </button>;
 }
 
@@ -15,6 +17,12 @@ export function EventCard({event,saved,toggle,from,homeCard=false}: {
   event:Event; saved:boolean; toggle:(id:string)=>void; from?:string; homeCard?:boolean;
 }) {
   const [prefetch,setPrefetch] = useState(false);
+  const now = Date.now();
+  const prices = event.ticket_types.flatMap(tier=>{
+    const offer = ticketTierAt(tier,now);
+    return offer ? [offer.price_kobo] : [];
+  });
+  const lowest = prices.length ? Math.min(...prices) : null;
   return <article className="card">
     <Link className="card-action" href={eventHref(event.slug,undefined,1,from)} prefetch={prefetch ? true : null}
       aria-label={'View event: '+event.title}
@@ -28,7 +36,7 @@ export function EventCard({event,saved,toggle,from,homeCard=false}: {
         <span className="place"><VenueIcon size={15}/>{eventLocationLabel(event.venue,event.city)}</span>
         {homeCard && <span className="card-city">{event.city}</span>}
         <div className="card-footer">
-          <span>{event.sandbox ? 'Free test ticket' : event.ticket_types.length ? 'From ' + money(Math.min(...event.ticket_types.map((tier) => tier.price_kobo))) : 'Ticket sales closed'}</span>
+          <span>{event.sandbox ? 'Free test ticket' : lowest===null ? 'Ticket sales closed' : lowest===0 ? ticketPrice(lowest) : 'From '+ticketPrice(lowest)}</span>
           <span className="card-arrow"><ArrowUpRight size={18} aria-hidden="true"/></span>
         </div>
       </div>

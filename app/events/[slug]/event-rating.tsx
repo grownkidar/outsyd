@@ -17,6 +17,7 @@ export function EventRating({event,interactive,returnTo}:{event:Event;interactiv
 function RatingPanel({event,interactive,returnTo}:{event:Event;interactive:boolean;returnTo:string}) {
   const {accountId,api} = useAccount();
   const [canRate,setCanRate] = useState<boolean|null>(null);
+  const [reason,setReason] = useState<string|null>(null);
   const [ownRating,setOwnRating] = useState<number|null>(null);
   const [result,setResult] = useState<RatingResult>();
   const [busy,setBusy] = useState(false);
@@ -27,12 +28,13 @@ function RatingPanel({event,interactive,returnTo}:{event:Event;interactive:boole
     if (!interactive || !accountId) return;
     const controller = new AbortController();
     const {signal} = controller;
-    api<{canRate:boolean;ownRating:number|null}>('/api/event-ratings?event='+encodeURIComponent(event.id),{signal})
-      .then(({canRate,ownRating})=>{
+    api<{canRate:boolean;ownRating:number|null;reason?:string}>('/api/event-ratings?event='+encodeURIComponent(event.id),{signal})
+      .then(({canRate,ownRating,reason})=>{
         if (signal.aborted) return;
         setCanRate(canRate);
         setOwnRating(ownRating);
-      }).catch(()=>{if (!signal.aborted) setError('Could not check your ticket purchase.');});
+        setReason(reason ?? null);
+      }).catch(()=>{if (!signal.aborted) setError('Could not check your ticket.');});
     return ()=>controller.abort();
   },[accountId,api,event.id,interactive]);
 
@@ -53,10 +55,11 @@ function RatingPanel({event,interactive,returnTo}:{event:Event;interactive:boole
     <h2 id="event-rating-heading">Event ratings</h2>
     <div className="event-rating">
       <Star size={17} fill={average!=null ? 'currentColor' : 'none'} aria-hidden="true"/>
-      <span>{average==null ? 'No ticket buyer ratings yet' : `${average.toFixed(1)} out of 5 · ${count} ${count===1 ? 'rating' : 'ratings'}`}</span>
+      <span>{average==null ? 'No ticket holder ratings yet' : `${average.toFixed(1)} out of 5 · ${count} ${count===1 ? 'rating' : 'ratings'}`}</span>
     </div>
     {interactive && hasPrivy && !accountId && <button type="button" className="plain auth-link" onClick={()=>setSignIn(true)}>Sign in to rate</button>}
-    {interactive && hasPrivy && accountId && canRate===false && <p className="muted">Ratings are open to confirmed ticket buyers.</p>}
+    {interactive && hasPrivy && accountId && canRate===false && <p className="muted">{reason==='organizer' ? 'Promoters cannot rate their own event.'
+      : reason==='unavailable' ? 'Ratings are unavailable for this event.' : 'You need an eligible ticket in your account to rate this event.'}</p>}
     {interactive && hasPrivy && accountId && canRate && <>
       <div className="event-rate-controls" role="group" aria-label="Your rating">
         {ratings.map(stars=><button type="button" className="event-rate-star" key={stars} aria-pressed={ownRating===stars}

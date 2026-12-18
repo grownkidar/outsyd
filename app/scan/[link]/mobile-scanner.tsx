@@ -8,13 +8,16 @@ import { useHandheldScreen } from '../../mobile-screen';
 import { withReturnPath } from '../../return-path';
 import { CheckIn } from './check-in';
 
-export function MobileScanner({link}:{link:string}) {
+export function MobileScanner({link,beta}:{link:string;beta:boolean}) {
   const handheld = useHandheldScreen();
   const {ready,signedIn,accountId} = useAccount();
   return <main className="wrap workspace-main scanner-page">
     <div className="scanner-heading">
-      <img src="/assets/outsyd-mark.svg" alt="Outsyd" className="rail-mark-light" width="130" height="32"/>
-      <img src="/assets/outsyd-mark-dark.svg" alt="Outsyd" className="rail-mark-dark" width="130" height="32"/>
+      <div className="workspace-wordmark">
+        <img src="/assets/outsyd-mark.svg" alt="Outsyd" className="rail-mark-light" width="130" height="32"/>
+        <img src="/assets/outsyd-mark-dark.svg" alt="Outsyd" className="rail-mark-dark" width="130" height="32"/>
+        {beta && <span className="workspace-beta-label desktop-beta-label">Beta</span>}
+      </div>
       <h1>Ticket scanner</h1>
     </div>
     {handheld===false && <section className="profile-panel stack">

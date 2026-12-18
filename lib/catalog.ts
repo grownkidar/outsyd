@@ -1,10 +1,13 @@
 import { ticketId,type TicketOrder } from './ticket-view';
+import { appHomePath,browserLandingPath } from './browser-landing';
 
 export type Tier = {
   id: string;
   name: string;
   price_kobo: number;
   eth_wei: string | null;
+  sales_cutoff_at?: string | null;
+  late_price_kobo?: number | null;
 };
 
 export const collections = [
@@ -12,7 +15,7 @@ export const collections = [
   ['rave','Rave'], ['recommended','Recommended'], ['tech-junkie','Tech Junkie'], ['workout','Workout'],
 ] as const;
 export type Collection = typeof collections[number][0];
-export type CheckoutAvailability = {card:boolean;eth:boolean;liveCard:boolean;livePaystackOnSepolia?:boolean};
+export type CheckoutAvailability = {card:boolean;eth:boolean;liveCard:boolean;free?:boolean;livePaystackOnSepolia?:boolean};
 export const eventSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const promoterSlugPattern = /^[a-z0-9_]{3,24}$/;
 
@@ -25,11 +28,11 @@ export function discoverHref(filters:DiscoverFilters = {}) {
     const value = (key === 'q' ? raw : raw?.trim())?.slice(0,100);
     if (value) query.set(key,value);
   }
-  return '/?'+query.toString();
+  return appHomePath+'?'+query.toString();
 }
 
 export function eventBackHref(from?:string) {
-  if (from === '/') return '/';
+  if (from === appHomePath || from === browserLandingPath) return appHomePath;
   if (from === '/tickets' || from?.startsWith('/tickets?')) {
     const source = new URLSearchParams(from.split('?')[1]);
     const query = new URLSearchParams();
@@ -39,7 +42,8 @@ export function eventBackHref(from?:string) {
     if (ticket && ticketId.test(ticket)) query.set('ticket',ticket);
     return '/tickets'+(query.size ? '?'+query : '');
   }
-  const query = new URLSearchParams(from?.startsWith('/?') ? from.slice(2) : '');
+  const discoverPath = [appHomePath,browserLandingPath].find(path=>from?.startsWith(path+'?'));
+  const query = new URLSearchParams(discoverPath ? from?.slice(discoverPath.length+1) : '');
   return discoverHref({q:query.get('q') ?? undefined,city:query.get('city') ?? undefined,
     category:query.get('category') ?? undefined,collection:query.get('collection') ?? undefined});
 }
@@ -118,6 +122,8 @@ export const demoEvents: Event[] = sample.map(([slug,title,category,venue,city,s
 export const money = (kobo: number) => new Intl.NumberFormat('en-NG', {
   style: 'currency', currency: 'NGN', maximumFractionDigits: kobo % 100 === 0 ? 0 : 2,
 }).format(kobo / 100);
+
+export const ticketPrice = (kobo:number) => kobo===0 ? 'Free' : money(kobo);
 
 export function eventDate(date: string, long = false) {
   return new Intl.DateTimeFormat('en-GB', {

@@ -6,6 +6,7 @@ import { isUndisclosedLocation } from '@/lib/catalog';
 import type { PromoterEvent } from '@/lib/promoter';
 import { useAccount } from '../account';
 import { lagosTime,type PromoterAction } from './promoter-workspace';
+import { CollectibleTools } from './collectible-tools';
 
 type Discount = {code:string;percent:number;max_uses:number;expires_at:string|null;active:boolean};
 type Tools = {team:string[];discounts:Discount[];ticketVenue:string|null};
@@ -59,10 +60,11 @@ export function PremiumEventTools({event,action,onChange}:{event:PromoterEvent;a
     return count+' tickets queued for NFT issuance.';
   }
 
-  return <section className="profile-panel pro-panel">
-    <div className="pro-heading"><h2>{event.title} tools</h2><button className="button secondary" disabled={busy} onClick={()=>void run(exportAttendees)}>Export attendees</button></div>
+  return <section className="profile-panel pro-panel pro-event-tools" aria-labelledby={'tools-heading-'+event.id}>
+    <div className="pro-heading"><h3 id={'tools-heading-'+event.id}>{event.title} tools</h3><button className="button secondary" disabled={busy} onClick={()=>void run(exportAttendees)}>Export attendees</button></div>
     {!tools && !problem && <div className="skeleton-row" role="status" aria-label="Loading event tools"/>}
     <div className="pro-tools-grid">
+      <CollectibleTools key={event.id} event={event}/>
       {tools && (isUndisclosedLocation(event.venue) || isUndisclosedLocation(event.city)) && <div className="pro-tool">
         <h3>Ticket-only venue</h3>
         <p className="muted">The public listing stays undisclosed. Current holders of purchased tickets see this venue in My tickets.</p>

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft,Mail } from 'lucide-react';
+import { appHomePath } from '@/lib/browser-landing';
 import { supportEmailHref } from '@/lib/help';
 import { DocsBrowserLink } from '../docs-browser';
 
@@ -12,7 +13,7 @@ export default async function ContactSupportPage({searchParams}:{searchParams:Pr
   const profile = from === 'profile';
   const promoter = topic==='basic-promoter' || topic==='premium-priority';
   const subject = topic==='premium-priority' ? 'Outsyd Pro Premium support' : promoter ? 'Outsyd Pro Basic support' : 'Outsyd support';
-  const backHref = promoter ? '/promoters' : profile ? '/profile' : '/';
+  const backHref = promoter ? '/promoters' : profile ? '/profile' : appHomePath;
   const backLabel = promoter ? 'Promoter workspace' : profile ? 'Profile' : 'Home';
   const emailLink = supportEmailHref+'?subject='+encodeURIComponent(subject);
   return <main className="wrap support-page stack">

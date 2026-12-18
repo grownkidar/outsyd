@@ -162,7 +162,7 @@ test('ticket finance snapshots and ledger preserve checkout, reconcile adjustmen
     assert.equal(fullReport.totals.unverifiedFeeCount,1);
     assert.equal(fullReport.totals.netEarningsKobo,null);
     assert.equal(fullReport.totals.availableKobo,'0');
-    assert.equal(fullReport.totals.payoutsPendingKobo,null);
+    assert.equal(fullReport.totals.payoutsPendingKobo,'0');
     assert.doesNotMatch(JSON.stringify(fullReport),/did:privy:|paystack:|wallet_address/);
 
     const filtered = await report(promoter,'test',secondEvent.id);

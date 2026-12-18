@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLogin, useLoginWithEmail, useModalStatus, usePrivy } from '@privy-io/react-auth';
+import { appHomePath } from '@/lib/browser-landing';
 import { hasPrivy } from './account';
 import { AuthSheet, type AuthMode } from './auth-sheet';
 import { safeReturnPath, withReturnPath } from './return-path';
@@ -47,7 +48,7 @@ function ConnectedAuth({close, mode = 'sign-in', context, destination, returnQue
     completed.current = true;
     if (isNewUser) {
       close?.();
-      router.replace(withReturnPath('/onboarding',destinationPath ?? '/'));
+      router.replace(withReturnPath('/onboarding',destinationPath ?? appHomePath));
     } else if (destinationPath) {
       close?.();
       if (inline) router.replace(destinationPath);

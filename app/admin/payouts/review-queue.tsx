@@ -2,7 +2,7 @@
 
 import { useEffect,useState,type FormEvent } from 'react';
 import { money } from '@/lib/catalog';
-import { payoutStatusLabels,type PayoutReview,type PayoutStatus } from '@/lib/payouts';
+import { livePayoutStatusLabels,payoutStatusLabels,type PayoutReview,type PayoutStatus } from '@/lib/payouts';
 import { useAccount } from '../../account';
 import { Sheet } from '../../sheet';
 
@@ -18,7 +18,7 @@ const transferPrompts = {
   cancel:'This releases the reserved test balance and keeps the approval in the audit history.',
 };
 
-export function PayoutReviewQueue() {
+export function PayoutReviewQueue({live}:{live:boolean}) {
   const {api} = useAccount();
   const [status,setStatus] = useState<PayoutStatus>('pending');
   const [page,setPage] = useState(0);
@@ -28,8 +28,14 @@ export function PayoutReviewQueue() {
   const [message,setMessage] = useState('');
   const [selected,setSelected] = useState<{request:PayoutReview;decision:'approved'|'rejected'}>();
   const [transferSelection,setTransferSelection] = useState<{request:PayoutReview;action:Exclude<TransferAction,'check'>}>();
+  const [approval,setApproval] = useState<PayoutReview>();
   const [busy,setBusy] = useState(false);
   const [decisionError,setDecisionError] = useState('');
+  const labels = live ? livePayoutStatusLabels : payoutStatusLabels;
+  const transferLabels = {...transferActionLabels,
+    send:live ? 'Send live bank transfer' : transferActionLabels.send,
+    cancel:!live && queue?.transfersEnabled===false ? 'Cancel and release test funds' : transferActionLabels.cancel,
+  };
 
   useEffect(()=>{
     const controller = new AbortController();
@@ -55,7 +61,7 @@ export function PayoutReviewQueue() {
       await api('/api/payout-review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
         id:request.id,decision,note:fields.get('note') ?? '',
       })});
-      setSelected(undefined);setMessage(decision==='approved' ? 'Test request approved. Approval is a simulation.' : 'Test request rejected and reservation released.');
+      setSelected(undefined);setMessage(decision==='approved' ? (live ? 'Request approved for bank transfer.' : 'Test request approved. Approval is a simulation.') : 'Request rejected and reservation released.');
       setPage(0);setQueue(undefined);setReload(value=>value+1);
     } catch (cause) {setDecisionError(cause instanceof Error ? cause.message : 'Could not save the decision.');}
     finally {setBusy(false);}
@@ -76,50 +82,70 @@ export function PayoutReviewQueue() {
       setTransferSelection(undefined);
       setMessage(result.starterBusiness ? 'Paystack requires a Registered Business with Transfers enabled. The test amount is still reserved.' :
         result.unconfirmed ? 'Paystack has yet to confirm this reference. The amount is still reserved.' :
-        result.providerStatus==='otp' && result.status==='processing' ? 'Paystack requires OTP approval. Complete it in Paystack, then check the transfer status.' :
-        payoutStatusLabels[result.status]+'.');
+        result.providerStatus==='otp' && result.status==='processing' ? 'Paystack requires an approval code before sending the transfer.' :
+        !live && result.status==='cancelled' ? 'Test request cancelled. The amount is available again.' :
+        labels[result.status]+'.');
       setStatus(result.status);setPage(0);setQueue(undefined);setReload(value=>value+1);
     } catch (cause) {
-      const failure = cause instanceof Error ? cause.message : 'Could not check the test transfer.';
+      const failure = cause instanceof Error ? cause.message : 'Could not check the transfer.';
       if (action==='check') setError(failure);
       else setDecisionError(failure);
       setReload(value=>value+1);
     } finally {setBusy(false);}
   }
 
+  async function confirmTransfer(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!approval || busy) return;
+    const fields = new FormData(event.currentTarget);
+    setBusy(true);setDecisionError('');
+    try {
+      const result = await api<{status:PayoutStatus;unconfirmed?:boolean}>('/api/payout-review',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'confirm-transfer',id:approval.id,otp:fields.get('otp')}),
+      });
+      setApproval(undefined);setMessage(result.unconfirmed ? 'Paystack is still confirming the transfer.' : labels[result.status]+'.');
+      setStatus(result.status);setPage(0);setReload(value=>value+1);
+    } catch (cause) {setDecisionError(cause instanceof Error ? cause.message : 'The approval could not be verified.');}
+    finally {setBusy(false);}
+  }
+
   return <section className="profile-panel pro-panel">
-    <div className="pro-heading"><h2>Test payment requests</h2>
+    <div className="pro-heading"><h2>{live ? 'Live payment requests' : 'Test payment requests'}</h2>
       <label className="field">Status<select value={status} onChange={event=>{
         setQueue(undefined);setError('');setStatus(event.target.value as PayoutStatus);setPage(0);
-      }}>{Object.entries(payoutStatusLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+      }}>{Object.entries(labels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
     </div>
     {error && <div className="pro-billing-message" role="alert"><p>{error}</p><button type="button" className="plain" onClick={()=>{
       setError('');setReload(value=>value+1);
     }}>Retry</button></div>}
     {message && <p role="status">{message}</p>}
-    {!queue && !error && <p role="status" className="muted">Loading test payment requests…</p>}
+    {!queue && !error && <p role="status" className="muted">Loading payment requests…</p>}
     {queue && queue.requests.length===0 && <p className="muted">No payment requests with this status.</p>}
     {queue?.requests.map(request=><article key={request.id} className="pro-analytics">
       <div className="pro-heading"><h3>{money(request.amountKobo)} · {request.beneficiary}</h3><span className="muted">{date.format(new Date(request.createdAt))}</span></div>
-      <p>{request.bank} ••••{request.lastFour} · {payoutStatusLabels[request.status]}</p>
+      <p>{request.bank} ••••{request.lastFour} · {labels[request.status]}</p>
       <p className="muted">Request {request.id}</p>
       {request.reference && <p className="muted">Paystack reference <code>{request.reference}</code></p>}
       {request.reviewNote && <p className="muted">{request.reviewNote}</p>}
-      {request.status==='pending' && <div className="pro-actions">
-        <button type="button" className="button primary" disabled={busy} onClick={()=>open(request,'approved')}>Approve test request</button>
+      {request.isOwnRequest && (request.status==='pending' || request.status==='approved') &&
+        <p className="muted">This is your request. A different finance reviewer must handle it.</p>}
+      {!request.isOwnRequest && request.status==='pending' && <div className="pro-actions">
+        <button type="button" className="button primary" disabled={busy || (live && !request.canSend)} onClick={()=>open(request,'approved')}>{live ? 'Approve request' : 'Approve test request'}</button>
         <button type="button" className="button secondary" disabled={busy} onClick={()=>open(request,'rejected')}>Reject</button>
       </div>}
-      {queue.transfersEnabled && request.status==='approved' && <div className="pro-actions">
-        {request.canSend
-          ? <button type="button" className="button primary" disabled={busy} onClick={()=>openTransfer(request,'send')}>{transferActionLabels.send}</button>
-          : <p className="muted">A current, verified sandbox bank account is required.</p>}
-        <button type="button" className="button secondary" disabled={busy} onClick={()=>openTransfer(request,'cancel')}>{transferActionLabels.cancel}</button>
+      {!request.isOwnRequest && request.status==='approved' && <div className="pro-actions">
+        {queue.transfersEnabled && (request.canSend
+          ? <button type="button" className="button primary" disabled={busy} onClick={()=>openTransfer(request,'send')}>{transferLabels.send}</button>
+          : <p className="muted">{live ? 'A current, verified bank account is required.' : 'A current, verified sandbox bank account is required.'}</p>)}
+        <button type="button" className="button secondary" disabled={busy} onClick={()=>openTransfer(request,'cancel')}>{transferLabels.cancel}</button>
       </div>}
-      {queue.transfersEnabled && (request.status==='processing' || request.status==='completed') && <div className="pro-actions">
+      {!request.isOwnRequest && queue.transfersEnabled && (request.status==='processing' || request.status==='completed') && <div className="pro-actions">
         <button type="button" className="button secondary" disabled={busy} onClick={()=>void transfer(request,'check')}>{transferActionLabels.check}</button>
         {request.status==='processing' && request.providerStatus===null &&
           <button type="button" className="button secondary" disabled={busy} onClick={()=>openTransfer(request,'retry')}>{transferActionLabels.retry}</button>}
-        {request.status==='processing' && request.providerStatus==='otp' && <p className="muted">Awaiting OTP approval in Paystack.</p>}
+        {request.status==='processing' && request.providerStatus==='otp' && (live
+          ? <button type="button" className="button secondary" disabled={busy} onClick={()=>{setDecisionError('');setApproval(request);}}>Enter Paystack approval code</button>
+          : <p className="muted">Awaiting OTP approval in Paystack.</p>)}
       </div>}
     </article>)}
     {queue && queue.total>queue.pageSize && <div className="pro-actions">
@@ -127,7 +153,7 @@ export function PayoutReviewQueue() {
       <span>Page {page+1} of {Math.ceil(queue.total/queue.pageSize)}</span>
       <button type="button" className="button secondary" disabled={(page+1)*queue.pageSize>=queue.total} onClick={()=>{setQueue(undefined);setPage(value=>value+1);}}>Next</button>
     </div>}
-    {selected && <Sheet label={selected.decision==='approved' ? 'Approve test request' : 'Reject test request'} close={()=>setSelected(undefined)}>
+    {selected && <Sheet label={selected.decision==='approved' ? 'Approve payment request' : 'Reject payment request'} close={()=>setSelected(undefined)}>
       <form className="stack payout-sheet" onSubmit={review}>
         <p>{money(selected.request.amountKobo)} · {selected.request.beneficiary} · {selected.request.bank} ••••{selected.request.lastFour}</p>
         <label className="field">{selected.decision==='rejected' ? 'Reason' : 'Finance note (optional)'}
@@ -137,16 +163,71 @@ export function PayoutReviewQueue() {
         <button type="submit" className="button primary" disabled={busy}>{busy ? 'Saving…' : 'Confirm decision'}</button>
       </form>
     </Sheet>}
-    {transferSelection && <Sheet label={transferActionLabels[transferSelection.action]} close={()=>setTransferSelection(undefined)}>
+    {transferSelection && <Sheet label={transferLabels[transferSelection.action]} close={()=>setTransferSelection(undefined)}>
       <div className="stack payout-sheet">
         <p>{money(transferSelection.request.amountKobo)} · {transferSelection.request.beneficiary} · {transferSelection.request.bank} ••••{transferSelection.request.lastFour}</p>
-        <p className="muted">{transferPrompts[transferSelection.action]}</p>
+        <p className="muted">{live && transferSelection.action==='send' ? 'Paystack will send real funds to this verified account.'
+          : live && transferSelection.action==='cancel' ? 'This releases the reserved balance and keeps the decision in the finance history.' : transferPrompts[transferSelection.action]}</p>
         {decisionError && <p className="danger" role="alert">{decisionError}</p>}
         <button type="button" className="button primary" disabled={busy}
           onClick={()=>void transfer(transferSelection.request,transferSelection.action)}>
-          {busy ? 'Working…' : transferActionLabels[transferSelection.action]}
+          {busy ? 'Working…' : transferLabels[transferSelection.action]}
         </button>
       </div>
     </Sheet>}
+    {approval && <Sheet label="Approve live transfer" close={()=>setApproval(undefined)}>
+      <form className="stack payout-sheet" onSubmit={confirmTransfer}>
+        <p>{money(approval.amountKobo)} · {approval.beneficiary} · {approval.bank} ••••{approval.lastFour}</p>
+        <label className="field">Paystack approval code
+          <input name="otp" autoComplete="one-time-code" type="text" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required disabled={busy}/>
+        </label>
+        {decisionError && <p className="danger" role="alert">{decisionError}</p>}
+        <button className="button primary" type="submit" disabled={busy}>{busy ? 'Checking…' : 'Confirm transfer'}</button>
+      </form>
+    </Sheet>}
+    <TicketPaymentReviews/>
+  </section>;
+}
+
+type TicketReview = {id:string;amountKobo:number;title:string;paidAt:string;status:string};
+
+function TicketPaymentReviews() {
+  const {api} = useAccount();
+  const [items,setItems] = useState<TicketReview[]>();
+  const [busy,setBusy] = useState<string>();
+  const [notice,setNotice] = useState('');
+  const [refresh,setRefresh] = useState(0);
+  useEffect(()=>{
+    const controller = new AbortController();
+    api<TicketReview[]>('/api/payout-review?view=payments',{signal:controller.signal}).then(setItems).catch(cause=>{
+      if (!controller.signal.aborted) setNotice(cause instanceof Error ? cause.message : 'Could not load ticket payment reviews.');
+    });
+    return ()=>controller.abort();
+  },[api,refresh]);
+
+  async function sync(id:string) {
+    setBusy(id);setNotice('');
+    try {
+      const result = await api<{status:string;adjustmentPending?:boolean}>('/api/payout-review',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'reconcile-payment',id}),
+      });
+      setNotice(result.status==='refunded' ? 'Paystack confirmed the refund.' : result.adjustmentPending ? 'Paystack is processing an adjustment.' : 'The payment still needs review.');
+      setRefresh(value=>value+1);
+    } catch (cause) {setNotice(cause instanceof Error ? cause.message : 'Could not check this payment.');}
+    finally {setBusy(undefined);}
+  }
+
+  return <section className="stack">
+    <h3>Ticket payments under review</h3>
+    {notice && <p role="status">{notice}</p>}
+    {items?.length===0 && <p className="muted">No ticket payments need review.</p>}
+    {items?.map(item=><article className="pro-analytics" key={item.id}>
+      <h4>{item.title} · {money(item.amountKobo)}</h4>
+      <p className="muted">{date.format(new Date(item.paidAt))} · <code>outsyd-{item.id}</code></p>
+      <p>{item.status==='refunded' ? 'Refunded' : 'Check the charge in Paystack. If it needs a refund, process it there and verify the result here.'}</p>
+      {item.status!=='refunded' && <button type="button" className="button secondary" disabled={Boolean(busy)} onClick={()=>void sync(item.id)}>
+        {busy===item.id ? 'Checking…' : 'Check Paystack'}
+      </button>}
+    </article>)}
   </section>;
 }

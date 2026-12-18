@@ -4,7 +4,8 @@ import { ArrowLeft,ArrowUpRight } from 'lucide-react';
 import { VenueIcon } from '../../venue-icon';
 import { ProBadge } from '../../pro-badge';
 import { Avatar } from '../../avatar';
-import { eventDate,eventHref,promoterSlugPattern } from '@/lib/catalog';
+import { appHomePath,browserLandingPath } from '@/lib/browser-landing';
+import { discoverHref,eventDate,eventHref,promoterSlugPattern } from '@/lib/catalog';
 import { organizerSchema,promoterCategoryLabel } from '@/lib/organizer';
 import { publicPromoter } from '@/lib/server/db';
 import { hasHostedDatabase } from '@/lib/server/mode';
@@ -23,10 +24,11 @@ export default async function PromoterProfilePage({params,searchParams}:{params:
   const website = organizerSchema.shape.website.safeParse(profile.website).data;
   const social = organizerSchema.shape.social.safeParse(profile.social).data;
   const origin = safeReturnPath(typeof from==='string' ? from : null);
-  const backHref = origin.startsWith('/p/') || (origin==='/' && from!=='/') ? '/?tab=discover' : origin;
+  const discover = discoverHref();
+  const backHref = origin.startsWith('/p/') || (origin===appHomePath && from!==appHomePath && from!==browserLandingPath) ? discover : origin;
   const backLabel = backHref.startsWith('/events/') ? 'Back to event'
     : backHref.startsWith('/promoters') ? 'Back to promoter workspace'
-    : backHref==='/?tab=discover' ? 'Back to Discover' : backHref==='/' ? 'Back to Home' : 'Back';
+    : backHref===discover ? 'Back to Discover' : backHref===appHomePath ? 'Back to Home' : 'Back';
   const now = Date.now();
   const upcoming = profile.events.filter(event=>Date.parse(event.starts_at)>now).reverse();
   const ongoing = profile.events.filter(event=>Date.parse(event.starts_at)<=now && Date.parse(event.ends_at ?? '')>now);

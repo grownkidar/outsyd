@@ -18,6 +18,10 @@ h1,h2,h3,.wordmark{font-family:var(--display);line-height:1.04}
 .top-inner{height:78px;display:flex;justify-content:space-between;align-items:center}
 .wordmark{min-height:44px;display:inline-flex;align-items:center}
 .wordmark img{display:block;width:156px;height:auto}
+.workspace-wordmark{display:inline-flex;align-items:center;gap:clamp(8px,1vw,14px);width:max-content;max-width:100%}
+.workspace-wordmark img{height:auto}
+.workspace-beta-label{flex:none;color:var(--accent);font-family:var(--display);font-size:clamp(.95rem,1.5vw,1.16rem);font-weight:650;line-height:1}
+.profile-beta-wordmark{display:none}
 nav{display:flex;align-items:center;gap:28px;font-weight:600;font-size:.9rem}
 .nav-discover,.plain{display:inline-flex;align-items:center;gap:8px;min-height:44px}
 .nav-discover{color:var(--lime)}
@@ -163,12 +167,12 @@ dialog::backdrop{background:#000b;backdrop-filter:blur(5px)}
 }
 
 :root[data-mobile-launch]{overflow:hidden;background:#95ff00}
-:root[data-mobile-launch] #outsyd-content{visibility:hidden;animation:splash-reveal 1s step-end both}
+:root[data-mobile-launch] #outsyd-content{visibility:hidden;animation:splash-reveal 1600ms step-end calc(0ms - var(--splash-elapsed,0ms)) both}
 :root[data-mobile-launch] .mobile-splash{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;
-  background:#95ff00;color:#000;animation:splash-exit 220ms ease-in 1s forwards}
+  background:#95ff00;color:#000;animation:splash-exit 220ms ease-in calc(1600ms - var(--splash-elapsed,0ms)) forwards}
 .splash-logo{display:block;width:min(67vw,332px);height:auto;overflow:visible}
-[data-mobile-launch] .splash-symbol{transform-box:fill-box;transform-origin:center;animation:splash-symbol 850ms cubic-bezier(.2,.75,.35,1) both}
-[data-mobile-launch] .splash-letters{animation:splash-letters 320ms ease-out 470ms both}
+[data-mobile-launch] .splash-symbol{transform-box:fill-box;transform-origin:center;animation:splash-symbol 850ms cubic-bezier(.2,.75,.35,1) calc(0ms - var(--splash-elapsed,0ms)) both}
+[data-mobile-launch] .splash-letters{animation:splash-letters 320ms ease-out calc(470ms - var(--splash-elapsed,0ms)) both}
 
 @keyframes splash-symbol{
   0%{opacity:0;transform:translateX(233px) scale(.78)}
@@ -302,7 +306,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .profile-faq summary.settings-row{margin-top:0;font:inherit;cursor:pointer;list-style:none}
 .profile-faq summary::-webkit-details-marker{display:none}
 .profile-faq[open] summary svg{transform:rotate(90deg)}
-.profile-faq + .profile-mobile-support .settings-row:first-of-type{margin-top:0}
+.profile-account-actions{border-top:1px solid var(--line);padding-top:7px}
+.feedback-row{width:100%;text-align:left;border-top:1px solid var(--line)}
+.feedback-inbox-item{display:grid;gap:5px;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:12px 0;min-width:0}
+.feedback-inbox-item:hover .feedback-inbox-summary{color:var(--text)}
+.feedback-inbox-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;font-size:.84rem;color:var(--muted)}
+.feedback-inbox-meta strong{color:var(--accent)}
+.feedback-inbox-summary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.feedback-message{white-space:pre-wrap;overflow-wrap:anywhere}
 .profile-faq-links{list-style:none;margin:0;padding:0 0 8px}
 .docs-browser-trigger{border:0;background:none;text-align:left;padding-inline:0}
 .docs-browser-trigger.settings-row{width:100%;border-top:1px solid var(--line)}
@@ -318,12 +329,19 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .auth-inline h1,.onboarding-content h1{font-size:clamp(2rem,7.5vw,2.8rem);letter-spacing:-.028em}
 .onboarding-content{width:min(100%,670px);margin-top:22px}
 .onboarding-content h1{margin-bottom:18px}
+.onboarding-content .profile-form .field,.onboarding-content .profile-interests legend{font:650 1.04rem/1.3 var(--display);letter-spacing:.003em}
+.onboarding-content .profile-form .field :is(input,select){font:450 1rem/1.4 var(--body);letter-spacing:normal}
+.onboarding-content .profile-form .field small,.onboarding-content .profile-interests legend .muted{font-family:var(--body);font-weight:450;letter-spacing:normal}
 @media(max-width:700px){
   .sign-in-entry{display:flex;flex-direction:column;min-height:100dvh;padding:0;background:var(--panel)}
   .sign-in-entry .entry-header{width:100%;min-height:clamp(144px,26dvh,230px);align-items:flex-start;
     padding:calc(17px + env(safe-area-inset-top,0px)) max(24px,env(safe-area-inset-right,0px)) 24px max(24px,env(safe-area-inset-left,0px));
     background:linear-gradient(115deg,#09070fd9 0%,#10091a40 76%),#171019 url('/assets/nightlife.jpg') center 51%/cover}
   .sign-in-entry .entry-header .wordmark img{width:clamp(112px,33vw,144px);height:auto;filter:none}
+  .sign-in-entry .workspace-beta-label{color:var(--lime)}
+  .desktop-beta-label{display:none}
+  .profile-beta-wordmark{display:inline-flex;margin-bottom:19px}
+  .profile-page>h1:has(+ .profile-beta-wordmark){position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
   .sign-in-entry .entry-content{position:relative;width:100%;flex:1;margin:-22px 0 0;border-radius:24px 24px 0 0;
     padding:28px max(24px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(24px,env(safe-area-inset-left,0px));background:var(--panel)}
   .sign-in-entry .auth-inline{width:min(100%,420px);margin-inline:auto;border:0;border-radius:0;padding:0;gap:13px}
@@ -613,7 +631,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .event-share-feedback input{width:100%}
 .event-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:19px 0;padding:15px 0;border-block:1px solid var(--line)}
 .event-facts dt{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.82rem}
-.event-facts dt svg{flex:none}
+.event-facts dt svg{flex:none;color:var(--lime)}
 .event-facts dd{margin:3px 0 0;font-weight:600;font-size:.91rem;overflow-wrap:anywhere}
 .event-description h2,.event-tickets h2{font-size:clamp(1.3rem,2.2vw,1.7rem)}
 .event-description p{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px}

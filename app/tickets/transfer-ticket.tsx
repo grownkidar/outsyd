@@ -1,7 +1,8 @@
 'use client';
 
 import { useState,type FormEvent } from 'react';
-import { ClipboardPaste,ShieldCheck,Ticket } from 'lucide-react';
+import { ClipboardPaste } from 'lucide-react';
+import { OutsydBrandIcon } from '../outsyd-brand-icon';
 import { eventDate } from '@/lib/catalog';
 import type { TicketOrder } from '@/lib/ticket-view';
 import { useAccount } from '../account';
@@ -42,7 +43,7 @@ export function TransferTicket({order,onSubmitted}:{order:TicketOrder;onSubmitte
   return <section className="transfer-page" aria-label="Transfer ticket details">
     <article className="transfer-event">
       <div className="transfer-photo">
-        {event?.image_url ? <img src={event.image_url} alt=""/> : <Ticket aria-hidden="true"/>}
+        {event?.image_url ? <img src={event.image_url} alt=""/> : <OutsydBrandIcon name="ticket" size={24}/>}
         <span className="ticket-tier">{order.ticket_types?.name ?? 'Admission'}</span>
       </div>
       <div><h2>{event?.title ?? 'Outsyd ticket'}</h2>
@@ -76,7 +77,7 @@ export function TransferTicket({order,onSubmitted}:{order:TicketOrder;onSubmitte
           <label className="transfer-field">Message (optional)
             <textarea rows={4} maxLength={280} value={message} onChange={(event)=>setMessage(event.target.value)} disabled={busy}/>
           </label>
-          <div className="transfer-secure"><ShieldCheck size={19} aria-hidden="true"/><div><strong>Secure Transfer</strong>
+          <div className="transfer-secure"><OutsydBrandIcon name="security" size={19}/><div><strong>Secure Transfer</strong>
             <p>This ticket will be transferred on-chain and can’t be reversed.</p></div>
           </div>
           {error && <p role="alert" className="danger">{error}</p>}

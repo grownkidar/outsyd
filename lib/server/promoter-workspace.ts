@@ -1,6 +1,7 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import { isUndisclosedLocation } from '@/lib/catalog';
+import { csvCell } from '@/lib/csv';
 import type { PromoterDashboard,PromoterEvent,PromoterEventInput,PromoterProfile,PromoterProfileInput } from '@/lib/promoter';
 import { normalizeUsername } from '@/lib/profile';
 import { ticketChainMatchesMode } from '@/lib/ticket-chains';
@@ -13,7 +14,7 @@ import { requireCompletedProfile } from './profiles';
 import { promoterRegistration,registrationStatus } from './promoter-registration';
 import { verifyEntryCode } from './ticket-entry';
 
-const eventFields = 'id,slug,title,description,starts_at,ends_at,venue,city,category,image_url,published,is_test,max_tickets_per_user,max_tickets_per_transaction,ticket_transfers_allowed,ratings_enabled,countdown_enabled,promoter_featured,promoter_verified_at,promoter_free_listing,ticket_types(id,name,price_kobo,eth_wei,capacity,active)';
+const eventFields = 'id,slug,title,description,starts_at,ends_at,venue,city,category,image_url,published,is_test,max_tickets_per_user,max_tickets_per_transaction,ticket_transfers_allowed,ratings_enabled,countdown_enabled,promoter_featured,promoter_verified_at,promoter_free_listing,ticket_types(id,name,price_kobo,eth_wei,capacity,active,sales_cutoff_at,late_price_kobo)';
 const profileFields = 'slug,name,city,bio,avatar_object';
 const testDomain = () => proDomain()==='test';
 
@@ -90,14 +91,23 @@ export async function savePromoterEvent(did:string,input:PromoterEventInput) {
   await requirePro(did);
   const {id,ticket_types,...details} = input;
   const base = input.title.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,65).replace(/-$/,'');
-  const {data,error} = await db().rpc('outsyd_save_promoter_event',{
-    p_did:did,p_domain:proDomain(),p_event:id ?? null,p_details:{...details,slug:(base || 'event')+'-'+randomUUID().slice(0,8)},p_tiers:ticket_types,
+  const domain = proDomain();
+  const database = db();
+  let slug = (base || 'event')+'-'+randomUUID().slice(0,8);
+  if (id) {
+    const {data,error:eventError} = await database.from('events').select('slug').eq('id',id).eq('promoter_did',did).eq('is_test',domain==='test').maybeSingle();
+    if (eventError) throw eventError;
+    if (!data) throw new RequestError('Event not found in your workspace.',404);
+    slug = data.slug;
+  }
+  const {data,error} = await database.rpc('outsyd_save_promoter_event',{
+    p_did:did,p_domain:domain,p_event:id ?? null,p_details:{...details,slug},p_tiers:ticket_types,
   });
   expected(error);
   return {id:data};
 }
 
-async function ownEvent(did:string,event:string,minimum:'basic'|'premium'='premium') {
+export async function ownEvent(did:string,event:string,minimum:'basic'|'premium'='premium') {
   await requirePro(did,minimum);
   const {data,error} = await db().from('events').select('id,title,venue,city').eq('id',event).eq('promoter_did',did).eq('is_test',testDomain()).maybeSingle();
   expected(error);
@@ -224,11 +234,6 @@ export async function checkInPromoterTicket(did:string,link:string,code:string) 
   return data;
 }
 
-function csvCell(value:unknown) {
-  const text = String(value ?? '');
-  const safe = /^\s*[=+\-@\t\r]/.test(text) ? "'"+text : text;
-  return '"'+safe.replaceAll('"','""')+'"';
-}
 export async function attendeeExport(did:string,event:string) {
   await ownEvent(did,event);
   const database = db();
