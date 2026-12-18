@@ -226,8 +226,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .desktop-shell{display:grid;grid-template-columns:clamp(142px,15vw,209px) minmax(0,1fr);gap:clamp(18px,3vw,38px)}
 .desktop-rail{position:sticky;top:22px;align-self:start;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:4px;margin:26px 0;padding:9px;background:var(--panel);border:1px solid var(--line);border-radius:18px}
 .desktop-rail button,.desktop-rail a{display:flex;align-items:center;gap:10px;min-width:0;min-height:46px;padding:8px 10px;border:0;border-radius:10px;background:transparent;color:var(--text);text-align:left;font-weight:600}
-.desktop-rail button:hover,.desktop-rail a:hover{background:var(--soft)}
-.desktop-rail [aria-current="page"],.desktop-rail [aria-current="page"]:hover{background:var(--selected);color:var(--selected-text)}
+.desktop-rail [aria-current="page"]{background:var(--selected);color:var(--selected-text)}
+.desktop-rail a:not([aria-current="page"]) > svg,
+.mobile-tab:not([aria-current="page"]) .mobile-tab-icon > svg{color:var(--muted)}
+@media(hover:hover){
+  .desktop-rail a:not([aria-current="page"]):hover>span:last-child{text-decoration:underline;text-underline-offset:.25em}
+}
 .desktop-rail :is(a,button):focus-visible{outline-offset:-2px}
 .desktop-rail svg{flex:none}
 .desktop-rail a>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
