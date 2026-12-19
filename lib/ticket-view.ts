@@ -36,15 +36,14 @@ export function ticketCountdownStart(order: TicketOrder) {
 
 export function ticketMatches(order: TicketOrder, tab: TicketTab, now = Date.now()) {
   if (order.status !== 'paid') return false;
-  const completed = Boolean(order.activated_at || order.sent_transfer);
-  if (tab === 'history') return completed;
-  if (tab === 'collectibles' || completed || !order.tickets || order.tickets.revoked_at) return false;
+  if (tab === 'history') return true;
+  if (tab === 'collectibles' || order.sent_transfer || order.tickets?.revoked_at) return false;
   const event = order.ticket_types?.events;
   return !event || Date.parse(event.ends_at ?? event.starts_at) > now;
 }
 
 export function receivedTicketId(order: TicketOrder, now = Date.now()) {
-  if (!order.tickets?.minted_at || !ticketMatches(order,'tickets',now)) return;
+  if (order.status !== 'paid' || !order.tickets?.minted_at || order.activated_at || !ticketMatches(order,'tickets',now)) return;
   return order.received_transfer?.id ?? (order.method === 'grant' ? order.id : undefined);
 }
 

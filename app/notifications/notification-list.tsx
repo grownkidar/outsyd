@@ -2,9 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { useAccount } from '../account';
 import { useActivity } from '../activity';
-import { captureDeviceAlerts } from '../device-notifications';
 import { OutsydBrandIcon } from '../outsyd-brand-icon';
 import { OutsydIcon } from '../outsyd-icon';
 import { PageSkeleton } from '../page-skeleton';
@@ -14,18 +12,13 @@ const icons = {event:'event',ended:'event',payment:'payment',ticket:'ticket'} as
 const dateFormat = new Intl.DateTimeFormat('en-NG',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Africa/Lagos'});
 
 export function NotificationList({compact = false,close}:{compact?:boolean;close?:()=>void}) {
-  const {accountId} = useAccount();
   const {notifications,unread,loading,error,refresh,update} = useActivity();
   const [saving,setSaving] = useState(false);
   const [saveError,setSaveError] = useState('');
   async function markRead() {
     setSaving(true);
     setSaveError('');
-    const dismissAlerts = captureDeviceAlerts(accountId).catch(()=>undefined);
-    try {
-      await update({action:'read'});
-      void dismissAlerts.then(dismiss=>dismiss?.()).catch(()=>{});
-    }
+    try { await update({action:'read'}); }
     catch (cause) { setSaveError(cause instanceof Error ? cause.message : 'Could not mark notifications read.'); }
     finally { setSaving(false); }
   }

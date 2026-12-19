@@ -121,16 +121,15 @@ export async function memberOrders(did:string,{ids,linkedWallets,includePaymentR
 export async function memberTicketPage(did:string, activeOnly:boolean, after?:TicketHistoryCursor): Promise<TicketHistoryPage> {
   const pageSize = activeOnly ? 100 : historyPageSize;
   if (localTestingEnabled()) {
-    if (!activeOnly) return {orders:[],nextCursor:null};
     const rows = localOrderRows(did,pageSize+1,undefined,after);
     const last = rows[pageSize-1];
     const orders = rows.slice(0,pageSize).map(({order})=>order);
-    return {orders:orders.filter(order=>ticketMatches(order,'tickets')),
+    return {orders:activeOnly ? orders.filter(order=>ticketMatches(order,'tickets')) : orders,
       nextCursor:rows.length>pageSize ? `${last.at}|${last.order.id}` : null};
   }
   if (!hasHostedDatabase()) return {orders:[],nextCursor:null};
   const wallets = await memberWallets(did);
-  const {data,error} = await db().rpc('outsyd_member_ticket_tab_index',{
+  const {data,error} = await db().rpc('outsyd_member_ticket_index',{
     p_did:did,p_wallets:wallets,p_test:paystackTestMode(),p_at:after?.at ?? null,p_id:after?.id ?? null,p_limit:pageSize+1,p_active_only:activeOnly,
   });
   if (error) throw error;

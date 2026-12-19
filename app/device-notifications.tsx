@@ -22,17 +22,6 @@ async function currentRegistration() {
   return registration?.active?.scriptURL===new URL(workerPath,location.origin).href ? registration : undefined;
 }
 
-export async function captureDeviceAlerts(accountId?:string) {
-  if (!accountId || getChoice(deviceOwner)!==accountId) return;
-  const registration = await currentRegistration();
-  if (!registration) return;
-  const alerts = await registration.getNotifications();
-  return () => {
-    if (getChoice(deviceOwner)!==accountId) return;
-    for (const alert of alerts) alert.close();
-  };
-}
-
 async function unsubscribe(registration:ServiceWorkerRegistration|undefined) {
   if (!registration) return;
   const subscription = await registration.pushManager.getSubscription();
