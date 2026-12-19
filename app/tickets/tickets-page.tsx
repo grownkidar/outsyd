@@ -21,8 +21,8 @@ const tabs = [
   ['tickets','Tickets'], ['collectibles','Collectibles'], ['history','History'],
 ] as const;
 const emptyMessages = {
-  tickets:'Your upcoming tickets will appear here.',
-  history:'Tickets for your current and past events will appear here.',
+  tickets:'Your active tickets for upcoming and ongoing events will appear here.',
+  history:'Tickets you’ve activated or transferred will appear here.',
 };
 
 function ticketHref(tab:TicketTab, id?:string, transfer = false) {
@@ -207,7 +207,7 @@ function TicketEntries({tab,now,visible}:{tab:'tickets'|'history';now:number;vis
   if (!visible) return null;
   if (!page && loading) return <PageSkeleton variant="tickets"/>;
   const rows = page?.orders.filter(order=>ticketMatches(order,tab,now)) ?? [];
-  return <section className="stack" aria-label={tab==='history' ? 'Ticket history' : 'Upcoming tickets'} aria-busy={loading}>
+  return <section className="stack" aria-label={tab==='history' ? 'Ticket history' : 'Active tickets'} aria-busy={loading}>
     {rows.length ? <ul className="ticket-list">
       {rows.map(order=><li key={order.id}><TicketCard order={order} tab={tab} now={now}/></li>)}
     </ul> : page && !page.nextCursor && <div className="ticket-empty">
@@ -246,6 +246,8 @@ function TicketCard({order,tab,now}: {order:TicketOrder;tab:TicketTab;now:number
   const canTransfer = transferOpen(order,now);
   const countdownStart = ticketCountdownStart(order);
   const owned = Boolean(order.tickets?.minted_at && !order.tickets.revoked_at && !order.sent_transfer);
+  const status = ticketStatus(order);
+  const label = tab==='history' && status==='Refunded' ? (order.sent_transfer ? 'Transferred · Refunded' : 'Activated · Refunded') : status;
   return <div className="ticket-list-entry"><Link className="ticket-list-card" data-owned={owned} href={ticketHref(tab,order.id)}>
     <span className="ticket-thumbnail">
       {event?.image_url ? <img src={event.image_url} alt="" loading="lazy"/> : <OutsydBrandIcon name="ticket" size={28}/>}
@@ -258,7 +260,7 @@ function TicketCard({order,tab,now}: {order:TicketOrder;tab:TicketTab;now:number
     <span className="ticket-list-meta">
       {order.ticket_types?.name && <span className="ticket-tier">{order.ticket_types.name}</span>}
       {!order.tickets && (order.quantity ?? 1) > 1 && <span>{order.quantity} tickets</span>}
-      <span className={owned ? 'ticket-owned' : 'muted'}>{ticketStatus(order)}{owned && <Check size={14} aria-hidden="true"/>}</span>
+      <span className={owned ? 'ticket-owned' : 'muted'}>{label}{owned && <Check size={14} aria-hidden="true"/>}</span>
     </span>
   </Link>{canTransfer && <Link className="plain ticket-card-transfer" href={ticketHref(tab,order.id,true)}>Transfer ticket</Link>}
     {eventLink && <Link className="plain ticket-card-transfer" href={eventLink}>View event</Link>}
